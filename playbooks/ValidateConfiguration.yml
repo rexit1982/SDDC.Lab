@@ -1155,6 +1155,7 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
+        - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - Deploy.Software.VCFInstaller.DownloadToken == "DOWNLOAD_TOKEN_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
         - not Deploy.Setting.DeployESXiOnly
 
@@ -1164,7 +1165,43 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
+        - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - Deploy.Software.VCFInstaller.DownloadToken == "DOWNLOAD_TOKEN_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
+        - not Deploy.Setting.DeployESXiOnly
+
+##
+## Verify the VCF Installer accepts the name of the offline depot
+##
+    - name: Verify the VCF Installer accepts the name of the offline depot
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: VCF 9.1.1 and later do not accept an offline depot name that ends with .lab, .local, or .internal.
+                   Use the IP address of the offline depot instead.
+
+            Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN }}
+             Nested_VCFInstaller.DepotSettings.OfflineDepot.URL: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) }}
+
+          =================================================================================================
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - Deploy.Software.VCFInstaller.Version is version('9.1.1', '>=')
+        - (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) or Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN)
+          | regex_replace('^[a-zA-Z]+://', '') | regex_replace('[:/].*$', '') | lower is search('\.(lab|local|internal)$')
+        - not Deploy.Setting.DeployESXiOnly
+
+    - name: Set flag if issue found - Verify the VCF Installer accepts the name of the offline depot
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - Deploy.Software.VCFInstaller.Version is version('9.1.1', '>=')
+        - (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) or Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN)
+          | regex_replace('^[a-zA-Z]+://', '') | regex_replace('[:/].*$', '') | lower is search('\.(lab|local|internal)$')
         - not Deploy.Setting.DeployESXiOnly
 
 ##

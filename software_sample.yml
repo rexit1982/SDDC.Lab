@@ -1918,7 +1918,6 @@ Software:
             Local: "{{ RootDirectory }}/VMware/VCF/v9.1.2/VCFInstaller"
             URL:
           Version: "9.1"
-          DownloadToken: "DOWNLOAD_TOKEN_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
           FileExt: ova
 
 

@@ -1,0 +1,101 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_GetVcfActivationCode.yml
+##
+##    Purpose: Gets the activation code which VCF 9.1 and later use to log in to the online depot.  The code belongs to one
+##             VCF Installer appliance, so it can not be created before the appliance is running.  The playbook displays the
+##             Software Depot ID of the appliance, and waits until the user enters the code.
+##
+##  Variables: VCFActivationCode      - Optional.  Activation code supplied with "-e", in which case the playbook does not wait
+##             MachineDetailsRetries  - Number of attempts to get the Software Depot ID
+##             MachineDetailsDelay    - Seconds between attempts
+##
+##    Returns: VCFDepotActivationCode - Activation code
+##             VCFDepotConnected      - True if the online depot is already connected, and no code is needed
+##
+---
+- name: Check if the online depot is already connected
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/system/settings/depot
+    validate_certs: false
+    timeout: 15
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    return_content: true
+  register: vcfinst_depot
+  failed_when: false
+
+- name: Save the online depot status
+  ansible.builtin.set_fact:
+    VCFDepotConnected: "{{ ((vcfinst_depot.json | default({}, true)).vmwareAccount | default({}, true)).status | default('') == 'DEPOT_CONNECTION_SUCCESSFUL' }}"
+
+- name: Get the Software Depot ID of the VCF Installer
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/system/settings/depot/machine-details
+    validate_certs: false
+    timeout: 15
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: vcfinst_machine
+  until: (vcfinst_machine.json | default({}, true)).machineId | default('', true) | length > 0
+  retries: "{{ MachineDetailsRetries | default(10) }}"
+  delay: "{{ MachineDetailsDelay | default(30) }}"
+  when:
+    - not VCFDepotConnected
+    - VCFActivationCode is not defined
+
+- name: Wait for the activation code
+  ansible.builtin.pause:
+    prompt: |
+      ====================================================================================================
+      ========================================  ACTION REQUIRED  =========================================
+      ====================================================================================================
+
+        The VCF Installer needs an activation code to download from the Broadcom online depot.
+
+          1) Log in to the VCF Business Services console at https://vcf.broadcom.com
+          2) Register this Software Depot ID:  {{ vcfinst_machine.json.machineId | default('') }}
+          3) Copy the activation code, paste it here, and press ENTER
+
+      ====================================================================================================
+
+      Activation code
+  register: vcfinst_activationcode
+  when:
+    - not VCFDepotConnected
+    - VCFActivationCode is not defined
+
+- name: Save the activation code
+  ansible.builtin.set_fact:
+    VCFDepotActivationCode: "{{ VCFActivationCode | default(vcfinst_activationcode.user_input | default('', true), true) | string | trim }}"
+
+- name: Stop if there is no activation code
+  ansible.builtin.fail:
+    msg: >-
+      No activation code was entered for Software Depot ID {{ (vcfinst_machine.json | default({}, true)).machineId | default('unknown') }}.
+      Create the code at https://vcf.broadcom.com, and run playbooks/ConfigureVcfInstaller.yml again, followed by playbooks/DeployVcfFleet.yml.
+      The code can also be supplied with -e VCFActivationCode=<code>.
+  when:
+    - not VCFDepotConnected
+    - VCFDepotActivationCode | length == 0
+
+- name: Obtain new API tokens from the VCF Installer API, because the wait can outlive the previous token
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/tokens
+    validate_certs: false
+    timeout: 15
+    method: POST
+    body_format: json
+    body: |
+      {
+      "username": "{{ Nested_VCFInstaller.Credential.local.Name }}",
+      "password": "{{ Nested_VCFInstaller.Credential.local.Password }}"
+      }
+    return_content: true
+    status_code: 200
+  register: vcfinst_token

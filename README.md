@@ -534,10 +534,17 @@ SDDC.Lab can deploy a VCF 9 management domain inside a Pod.  To do so, change th
 |---------|-------|
 | ```Deploy.Setting.DeployVCF``` | ```true``` |
 | ```Deploy.Product.VCFInstaller.Deploy``` | ```true``` |
-| ```Deploy.Software.ESXi.Version``` | ```'9.00'``` |
+| ```Deploy.Software.VCFInstaller.Version``` | ```'9.0.0'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
+| ```Deploy.Software.ESXi.Version``` | ```'9.00'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
 | ```Nested_VCFInstaller.DepotSettings``` | Enable either ```OnlineDepot``` or ```OfflineDepot```, but not both |
 
-If you use the online depot, also enter your Broadcom download token in ```software.yml```.  ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
+If you use the online depot:
+* VCF 9.0: Enter your Broadcom download token in ```software.yml```.
+* VCF 9.1: The deployment pauses and displays the Software Depot ID of the new VCF Installer.  Register that ID in the [VCF Business Services console](https://vcf.broadcom.com), and enter the activation code you receive.  Every VCF Installer needs its own code.
+
+If you use an offline depot with VCF 9.1, refer to it by IP address, or by a name that does not end with .lab, .local, or .internal.  Set ```OfflineDepot.URL``` for a depot without a login, such as ```http://192.168.1.10:80```.  The web root must be the directory which contains ```PROD```.  If you download the files by hand, ```utils/Util_VcfOfflineDepot.py``` copies them to the correct directories of the depot, and lists the files which are missing.
+
+```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
 ```Deploy.Setting.VCFDeploymentModel``` selects the size of the management domain:
 
@@ -547,12 +554,12 @@ If you use the online depot, also enter your Broadcom download token in ```softw
 | NSX Managers | 1 | 3 |
 | VCF Operations | 1 extra small node | 2 small nodes (primary and replica) |
 | VCF Automation 9.0 (if included) | 2 addresses | 4 addresses |
+| VCF Automation 9.1 (if included) | small, 5 addresses | medium, 5 addresses |
+| VCF 9.1 services runtime | small | small_ha |
 
 DNS records are created for the components of both deployment models, and for VCF 9.0 and VCF 9.1.
 
 SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  To skip a component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
-
-VCF 9.1.2 can not be deployed yet.  Its software is listed in ```software_sample.yml```, but the VCF deployment template is still missing.  You can already select ESX 9.1.2 for the nested hosts, but that has not been tested.
 
 ### DNS Record Creation (v8)
 SDDC.Lab now allows users to automate the creation of additional DNS A, AAAA, and PTR records as part of a pod deployment.  A new ```DNS_Records``` section was added to the ```config_sample.yml``` file to support this feature.  Both IPv4 and IPv6 are supported.  If multiple IP addresses are listed in the ```Addresses``` list, then the first IPv4 and IPv6 address listed is used to create the IPv4 'A' and IPv6 'AAAA' DNS records, respectively.  DNS 'PTR' records are created for all IP addresses.  When SDDC.Lab pods are removed using the ```Undeploy.yml``` playbook, all DNS records are cleaned up.

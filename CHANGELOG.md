@@ -3320,7 +3320,7 @@
   - ```playbooks/UpdateDNS.yml``` and ```playbooks/CleanupDNS.yml```: Corrected the variable used for the IPv6 PTR records of VCF clusters.
   - ```templates_sample.yml```: vCenter 9.00 now uses the vCenter template when the target is a vCenter Server.
   - ```README.md```: Added the settings needed for a VCF 9 deployment.
-  - ```software_sample.yml```: Added ESX 9.1.2 and VCF Installer 9.1.2.  VCF 9.1.2 can not be deployed until its deployment template is added.
+  - ```software_sample.yml```: Added ESX 9.1.2 and VCF Installer 9.1.2.
   - ```templates_sample.yml```: Added ESX 9.1.2.
   - ```playbooks/Include_Tasks_GetVcfBinaries.yml```: New file which asks the VCF Installer for the binaries of the selected VCF release.
   - ```config_sample.yml```: Replaced the fixed bundle IDs in ```Nested_VCFInstaller.BinaryManagement``` with ```ReleaseVersion``` and ```Exclude```.
@@ -3328,6 +3328,12 @@
   - ```config_sample.yml```: Added the names and addresses of the VCF 9.1 services and of the additional HA nodes.  This uses .30 to .49, .61 to .69, and .75 to .77 on the Management network.
   - ```templates/VCF_v9.0.0.0.j2```: Added the additional nodes for the ```HA``` deployment model.
   - ```playbooks/ValidateConfiguration.yml```: Added checks for the VCF deployment model and the number of management hosts.
+  - ```templates/VCF_v9.1.x.j2``` and ```templates_sample.yml```: Added the VCF 9.1 deployment, including the ```HA``` deployment model.
+  - ```playbooks/ConfigureVcfInstaller.yml```: Added the online depot login of VCF 9.1, which uses an activation code instead of a download token.
+  - ```playbooks/ConfigureVcfInstaller.yml```: Added support for an offline depot without a login (```OfflineDepot.URL```), and a check that the offline depot contains the VCF binaries.
+  - ```utils/Util_VcfOfflineDepot.py```: New script which checks an offline depot for missing files, and copies files which were downloaded by hand to the correct directories.
+  - ```playbooks/ValidateConfiguration.yml```: Added a check for offline depot names which VCF 9.1.1 and later do not accept.
+  - ```templates/ESX_v9.x.x_Kickstart.j2```: The Nested vSAN ESA Hardware Mock VIB is no longer installed for VCF 9.1.1 and later.
   - Be sure to update your:
     - ```config.yml```
     - ```software.yml```
