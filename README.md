@@ -559,6 +559,10 @@ If you use an offline depot with VCF 9.1, refer to it by IP address, or by a nam
 
 DNS records are created for the components of both deployment models, and for VCF 9.0 and VCF 9.1.
 
+VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory.  If you include it, set ```HardwareSettings``` of the management hosts to at least 24 CPUs and 131072 MB of memory.
+
+Before the deployment starts, the VCF Installer calculates the required resources and validates the configuration.  ```playbooks/DeployVcfFleet.yml``` displays the result, and stops if the validation fails.  Set ```Nested_VCFInstaller.Deploy.IgnoreValidationErrors``` to ```true``` to deploy anyway.  The playbook then follows the deployment until it is finished.  A failed deployment is retried up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfFleet.yml``` again to continue.
+
 SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  To skip a component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
 
 ### DNS Record Creation (v8)

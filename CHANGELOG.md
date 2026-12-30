@@ -3334,6 +3334,14 @@
   - ```utils/Util_VcfOfflineDepot.py```: New script which checks an offline depot for missing files, and copies files which were downloaded by hand to the correct directories.
   - ```playbooks/ValidateConfiguration.yml```: Added a check for offline depot names which VCF 9.1.1 and later do not accept.
   - ```templates/ESX_v9.x.x_Kickstart.j2```: The Nested vSAN ESA Hardware Mock VIB is no longer installed for VCF 9.1.1 and later.
+  - ```playbooks/DeployVcfFleet.yml```: Displays the required resources, validates the configuration before the deployment starts, follows the deployment until it is finished, and retries a failed deployment.  Running the playbook again continues an existing deployment.
+  - New playbook files:
+    - ```playbooks/Include_Tasks_GetVcfToken.yml```
+    - ```playbooks/Include_Tasks_ValidateVcfSpec.yml```
+    - ```playbooks/Include_Tasks_WaitForVcfFleet.yml```
+    - ```playbooks/Include_Tasks_RetryVcfFleet.yml```
+  - Added ```IgnoreValidationErrors``` and ```RetryAttempts``` to ```Nested_VCFInstaller.Deploy``` in ```config_sample.yml```.
+  - ```playbooks/ValidateConfiguration.yml```: Added a check for management hosts which are too small for VCF Automation 9.1.
   - Be sure to update your:
     - ```config.yml```
     - ```software.yml```

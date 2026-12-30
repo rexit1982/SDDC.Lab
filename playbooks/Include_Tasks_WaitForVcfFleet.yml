@@ -1,0 +1,113 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_WaitForVcfFleet.yml
+##
+##    Purpose: Follows a VCF deployment until it is finished.  Each round logs in again, because a deployment takes longer than an
+##             API access token is valid, and displays the progress.  A failed deployment is retried by the VCF Installer, which
+##             continues with the task that failed.
+##
+##  Variables: FleetTaskID     - ID of the deployment task
+##             FleetRetries    - Number of retries which are left (a fact, because this file changes it)
+##             FleetRound      - Current round, starting with 1 (a fact, because this file changes it)
+##             FleetWaitRounds - Maximum number of rounds
+##             FleetWaitDelay  - Seconds between rounds
+##             local_sddcpayload - Template of the deployment specification
+##
+---
+- name: Obtain an API token
+  ansible.builtin.include_tasks: Include_Tasks_GetVcfToken.yml
+
+- name: "Check the status of the VCF deployment (round {{ FleetRound }} of {{ FleetWaitRounds | default(144) }})"
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs/{{ FleetTaskID }}
+    validate_certs: false
+    timeout: 60
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: vcfinst_fleet
+  until: vcfinst_fleet.status | default(0) == 200
+  retries: 10
+  delay: "{{ RetryDelay | default(30) }}"
+  ignore_errors: true
+
+- name: Record the status of the VCF deployment
+  ansible.builtin.set_fact:
+    FleetStatus: "{{ (vcfinst_fleet.json | default({}, true)).status | default('UNKNOWN', true) }}"
+
+- name: Display the progress of the VCF deployment
+  ansible.builtin.debug:
+    msg: "{{ local_text.splitlines() }}"
+  vars:
+    local_text: |-
+      {% set Fleet = vcfinst_fleet.json | default({}, true) %}
+      Status: {{ FleetStatus }}
+      {% for Item in Fleet.milestones | default([], true) if Item.status | default('NOT_STARTED') != 'NOT_STARTED' %}
+      {{ Item.name | default('') }}: {{ Item.status }}{% if Item.totalTasks | default(none) is not none %} ({{ Item.completedTasks | default(0, true) }} of {{ Item.totalTasks }} tasks){% endif %}
+
+      {% endfor %}
+      {% for Item in Fleet.sddcSubTasks | default([], true) if 'IN_PROGRESS' in Item.status | default('') %}
+      Running: {{ Item.description | default(Item.name | default(''), true) }}
+      {% endfor %}
+
+- name: Display the tasks that failed
+  ansible.builtin.debug:
+    msg: "{{ local_text.splitlines() }}"
+  vars:
+    local_text: |-
+      {{ item.description | default(item.name | default('Unknown task'), true) }}
+      {% for Error in item.errors | default([], true) %}
+      {{ Error.message | default('No details', true) }} {{ Error.remediationMessage | default('', true) }}
+      {% for Nested in (Error.nestedErrors | default([], true)) + (Error.causes | default([], true)) if Nested.message | default('', true) %}
+      {{ Nested.message }}
+      {% endfor %}
+      {% endfor %}
+  loop: "{{ (vcfinst_fleet.json | default({}, true)).sddcSubTasks | default([], true) | selectattr('status', 'defined')
+            | selectattr('status', 'search', 'FAILURE|INTERNAL_ERROR') | list }}"
+  loop_control:
+    label: "{{ item.name | default('') }}"
+  when:
+    - FleetStatus in ['COMPLETED_WITH_FAILURE', 'ROLLBACK_SUCCESS']
+
+- name: Stop if the VCF deployment failed
+  ansible.builtin.fail:
+    msg: >-
+      The VCF deployment ended with status {{ FleetStatus }}.  Correct the issues listed above, and run the playbook again to
+      continue the deployment.  The details are in the VCF Installer UI at https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}
+  when:
+    - FleetStatus == 'ROLLBACK_SUCCESS' or (FleetStatus == 'COMPLETED_WITH_FAILURE' and FleetRetries | int < 1)
+
+- name: Stop if the VCF deployment is not finished after the last round
+  ansible.builtin.fail:
+    msg: >-
+      The VCF deployment did not finish in time.  Last known status: {{ FleetStatus }}.  It may still be running.  Check the VCF
+      Installer UI at https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}, or run the playbook again to keep following it.
+  when:
+    - FleetStatus not in ['COMPLETED_WITH_SUCCESS', 'COMPLETED_WITH_FAILURE']
+    - FleetRound | int >= FleetWaitRounds | default(144) | int
+
+- name: Retry the failed VCF deployment
+  ansible.builtin.include_tasks: Include_Tasks_RetryVcfFleet.yml
+  when:
+    - FleetStatus == 'COMPLETED_WITH_FAILURE'
+
+- name: Update the counters
+  ansible.builtin.set_fact:
+    FleetRound: "{{ 1 if FleetStatus == 'COMPLETED_WITH_FAILURE' else FleetRound | int + 1 }}"
+    FleetRetries: "{{ FleetRetries | int - (1 if FleetStatus == 'COMPLETED_WITH_FAILURE' else 0) }}"
+  when:
+    - FleetStatus != 'COMPLETED_WITH_SUCCESS'
+
+- name: Wait before the next round
+  ansible.builtin.pause:
+    seconds: "{{ FleetWaitDelay | default(300) }}"
+  when:
+    - FleetStatus not in ['COMPLETED_WITH_SUCCESS', 'COMPLETED_WITH_FAILURE']
+
+- name: Start the next round
+  ansible.builtin.include_tasks: Include_Tasks_WaitForVcfFleet.yml
+  when:
+    - FleetStatus != 'COMPLETED_WITH_SUCCESS'

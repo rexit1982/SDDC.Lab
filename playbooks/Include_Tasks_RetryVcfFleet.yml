@@ -1,0 +1,51 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_RetryVcfFleet.yml
+##
+##    Purpose: Retries a failed VCF deployment, and waits until the VCF Installer has started it again.
+##
+##  Variables: FleetTaskID       - ID of the deployment task
+##             vcfinst_token     - API access token (see Include_Tasks_GetVcfToken.yml)
+##             local_sddcpayload - Template of the deployment specification
+##
+---
+- name: Retry the VCF deployment
+  ansible.builtin.uri:
+    url: "https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs/{{ FleetTaskID }}\
+          {{ '?skipValidations=true' if Nested_VCFInstaller.Deploy.IgnoreValidationErrors | default(false) | bool else '' }}"
+    validate_certs: false
+    timeout: 120
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    body_format: json
+    body: "{{ lookup('template', local_sddcpayload) }}"
+    return_content: true
+    status_code: [200, 202]
+  register: vcfinst_retry
+  failed_when: false
+
+- name: Stop if the VCF Installer does not accept the retry
+  ansible.builtin.fail:
+    msg: >-
+      The VCF Installer did not accept the retry (status {{ vcfinst_retry.status | default('unknown') }}):
+      {{ vcfinst_retry.json | default(vcfinst_retry.msg | default('no details'), true) }}
+  when:
+    - vcfinst_retry.status | default(0) not in [200, 202]
+
+- name: Wait until the VCF deployment is running again
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs/{{ FleetTaskID }}
+    validate_certs: false
+    timeout: 60
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: vcfinst_restart
+  until: (vcfinst_restart.json | default({}, true)).status | default('') in ['IN_PROGRESS', 'COMPLETED_WITH_SUCCESS']
+  retries: 10
+  delay: "{{ RetryDelay | default(30) }}"
+  ignore_errors: true

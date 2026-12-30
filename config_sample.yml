@@ -1011,7 +1011,9 @@ Nested_VCFInstaller:
 
   Deploy:
     WorkflowType: VCF
-    IncludeVCFAutomation: false
+    IncludeVCFAutomation: false                             # VCF Automation 9.1 requires a management host with at least 24 CPUs and 128 GB (131072) of memory.  See HardwareSettings of the Hosts below.
+    IgnoreValidationErrors: false                           # Set to true to deploy even if the VCF Installer reports validation errors
+    RetryAttempts: 2                                        # Number of times a failed VCF deployment is retried automatically
     General:
       VCFInstanceName: VCF-1
       ManagementDomainName: management-domain
