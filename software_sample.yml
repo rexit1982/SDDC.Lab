@@ -2013,19 +2013,27 @@ Software:
       Installers:
         "22.04":
           Name: Ubuntu Server Live CD v22.04
-          File: jammy-live-server-amd64.iso
+          File: ubuntu-22.04.5-live-server-amd64.iso
           Location:
             Local: "{{ RootDirectory }}/Ubuntu/Server/v22.04"
-            URL: "https://cdimage.ubuntu.com/ubuntu-server/jammy/daily-live/current"
+            URL: "https://releases.ubuntu.com/22.04"
           Version: "22.04"
           FileExt: iso
         "24.04":
           Name: Ubuntu Server Live CD v24.04
-          File: noble-live-server-amd64.iso
+          File: ubuntu-24.04.5-live-server-amd64.iso
           Location:
             Local: "{{ RootDirectory }}/Ubuntu/Server/v24.04"
-            URL: "https://cdimage.ubuntu.com/ubuntu-server/noble/daily-live/current/"
+            URL: "https://releases.ubuntu.com/24.04"
           Version: "24.04"
+          FileExt: iso
+        "26.04":
+          Name: Ubuntu Server Live CD v26.04
+          File: ubuntu-26.04.1-live-server-amd64.iso
+          Location:
+            Local: "{{ RootDirectory }}/Ubuntu/Server/v26.04"
+            URL: "https://releases.ubuntu.com/26.04"
+          Version: "26.04"
           FileExt: iso
 
 

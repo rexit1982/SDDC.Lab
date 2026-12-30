@@ -1,0 +1,21 @@
+// Used by playbooks/Include_Tasks_DownloadUbuntuPackages.yml to download packages for a different Ubuntu version than the
+// one the Ansible controller is running, without touching the apt configuration of the controller.
+Dir::Etc::Main "/dev/null";
+Dir::Etc::Parts "/dev/null";
+Dir::Etc::SourceList "{{ UbuntuAptFolder }}/etc/sources.list";
+Dir::Etc::SourceParts "/dev/null";
+Dir::Etc::Preferences "/dev/null";
+Dir::Etc::PreferencesParts "{{ UbuntuAptFolder }}/etc/preferences.d";
+Dir::State::Lists "{{ UbuntuAptFolder }}/lists";
+Dir::State::Status "{{ UbuntuAptFolder }}/image/var/lib/dpkg/status";
+Dir::State::Extended_States "{{ UbuntuAptFolder }}/extended_states";
+Dir::Cache::Archives "{{ UbuntuAptFolder }}/archives";
+Dir::Cache::PkgCache "";
+Dir::Cache::SrcPkgCache "";
+APT::Architecture "amd64";
+APT::Architectures { "amd64"; };
+APT::Sandbox::User "";
+APT::Update::Error-Mode "any";
+Acquire::Languages "none";
+Acquire::Retries "3";
+Debug::NoLocking "true";

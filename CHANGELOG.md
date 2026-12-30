@@ -3332,3 +3332,25 @@
     - ```config.yml```
     - ```software.yml```
     - ```templates.yml```
+
+### Added by Aaron Ellis
+  - Added support for Ubuntu Server 26.04 LTS for the DNS/NTP server, which is now the default version.  Version 22.04 can still be selected.  (NOT YET TESTED with a full deployment on vSphere)
+  - New template files:
+    - ```templates/DNSServer_v26.04_runbook.j2```
+    - ```templates/Ubuntu_v26.04_grub.j2```
+    - ```templates/Ubuntu_v26.04_meta-data.j2```
+    - ```templates/Ubuntu_v26.04_Netplan.j2```: Matches the network interface by ```en*``` instead of a fixed interface name.
+    - ```templates/Ubuntu_v26.04_user-data.j2```: Installs without internet access.  Security updates are installed by the VM itself after the deployment.
+    - ```templates/Ubuntu_LocalPackages_apt.conf.j2``` and ```templates/Ubuntu_LocalPackages_sources.list.j2```: Used to download packages for the custom ISO.
+    - ```templates/Webmin_developers-key.asc```: Current Webmin signing key.
+    - ```templates/BIND_v9.20_named.conf```: Ubuntu 26.04 no longer ships ```named.conf.default-zones```, so this includes ```named.conf.root-hints``` instead.
+    - ```templates/Chrony_v4_sddc-lab.conf.j2```: Ubuntu 26.04 no longer has the ```ntp``` package, so chrony now provides time to the lab.
+  - Updated ```playbooks/DeployDNSServer.yml``` so that the volume label of the custom ISO follows the selected Ubuntu version.
+  - Increased the time ```playbooks/DeployDNSServer.yml``` waits for the Ubuntu installation from 30 to 90 minutes.
+  - Added ```playbooks/Include_Tasks_DownloadUbuntuPackages.yml```, which downloads the packages that are missing on the Ubuntu 26.04 ISO to the software repository, and adds them to the custom ISO.  They are only downloaded again when the ISO or the list of packages changes.
+  - Changed the Ubuntu Server 22.04 and 24.04 downloads in ```software_sample.yml``` to the v22.04.5 and v24.04.5 release images, as the daily build location does not always contain an amd64 image.
+  - Be sure to update your:
+    - ```config.yml```
+    - ```software.yml```
+    - ```templates.yml```
+  - Be sure to run ```utils/Util_CreateSoftwareDir.yml``` to create the software directory for Ubuntu Server 26.04.
