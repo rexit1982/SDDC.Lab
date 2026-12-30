@@ -40,7 +40,14 @@
     "nsxtManagers": [
       {
         "hostname": "{{ Nested_VCFInstaller.Deploy.Product.NSX.Component.Appliance.FQDN }}"
-      }
+      }{% if Deploy.Setting.VCFDeploymentModel == 'HA' %},
+      {
+        "hostname": "{{ Nested_VCFInstaller.Deploy.Product.NSXNode2.Component.Appliance.FQDN }}"
+      },
+      {
+        "hostname": "{{ Nested_VCFInstaller.Deploy.Product.NSXNode3.Component.Appliance.FQDN }}"
+      }{% endif %}
+
     ],
     "vipFqdn": "{{ Nested_VCFInstaller.Deploy.Product.NSX.Component.Cluster.FQDN }}",
     "useExistingDeployment": false,
@@ -71,7 +78,13 @@
         "hostname": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Component.Appliance.FQDN }}",
         "rootUserPassword": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Credential.root.Password }}",
         "type": "master"
-      }
+      }{% if Deploy.Setting.VCFDeploymentModel == 'HA' %},
+      {
+        "hostname": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperationsReplica.Component.Appliance.FQDN }}",
+        "rootUserPassword": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Credential.root.Password }}",
+        "type": "replica"
+      }{% endif %}
+
     ],
     "adminUserPassword": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Credential.admin.Password }}",
     "applianceSize": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Component.Appliance.Deployment.Size }}",
@@ -96,7 +109,10 @@
     "adminUserPassword": "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Credential.admin.Password }}",
     "ipPool": [
       "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Component.Node.Address.IPv4.Address1 }}",
-      "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Component.Node.Address.IPv4.Address2 }}"
+      "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Component.Node.Address.IPv4.Address2 }}"{% if Deploy.Setting.VCFDeploymentModel == 'HA' %},
+      "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Component.Node.Address.IPv4.Address3 }}",
+      "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Component.Node.Address.IPv4.Address4 }}"{% endif %}
+
     ],
     "nodePrefix": "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Component.Node.NodeNamePrefix }}",
     "internalClusterCidr": "{{ Nested_VCFInstaller.Deploy.Product.VCFAutomation.Component.Node.InternalClusterCIDR }}",
