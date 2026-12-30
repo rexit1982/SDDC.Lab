@@ -528,6 +528,10 @@ SDDC.Lab can deploy a VCF 9 management domain inside a Pod.  To do so, change th
 
 If you use the online depot, also enter your Broadcom download token in ```software.yml```.  ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
+SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  To skip a component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
+
+VCF 9.1.2 can not be deployed yet.  Its software is listed in ```software_sample.yml```, but the VCF deployment template is still missing.  You can already select ESX 9.1.2 for the nested hosts, but that has not been tested.
+
 ### DNS Record Creation (v8)
 SDDC.Lab now allows users to automate the creation of additional DNS A, AAAA, and PTR records as part of a pod deployment.  A new ```DNS_Records``` section was added to the ```config_sample.yml``` file to support this feature.  Both IPv4 and IPv6 are supported.  If multiple IP addresses are listed in the ```Addresses``` list, then the first IPv4 and IPv6 address listed is used to create the IPv4 'A' and IPv6 'AAAA' DNS records, respectively.  DNS 'PTR' records are created for all IP addresses.  When SDDC.Lab pods are removed using the ```Undeploy.yml``` playbook, all DNS records are cleaned up.
 

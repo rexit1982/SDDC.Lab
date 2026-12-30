@@ -3320,6 +3320,11 @@
   - ```playbooks/UpdateDNS.yml``` and ```playbooks/CleanupDNS.yml```: Corrected the variable used for the IPv6 PTR records of VCF clusters.
   - ```templates_sample.yml```: vCenter 9.00 now uses the vCenter template when the target is a vCenter Server.
   - ```README.md```: Added the settings needed for a VCF 9 deployment.
+  - ```software_sample.yml```: Added ESX 9.1.2 and VCF Installer 9.1.2.  VCF 9.1.2 can not be deployed until its deployment template is added.
+  - ```templates_sample.yml```: Added ESX 9.1.2.
+  - ```playbooks/Include_Tasks_GetVcfBinaries.yml```: New file which asks the VCF Installer for the binaries of the selected VCF release.
+  - ```config_sample.yml```: Replaced the fixed bundle IDs in ```Nested_VCFInstaller.BinaryManagement``` with ```ReleaseVersion``` and ```Exclude```.
   - Be sure to update your:
     - ```config.yml```
+    - ```software.yml```
     - ```templates.yml```

@@ -97,15 +97,19 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
 
+    - name: Get the VCF binaries for the selected VCF release
+      ansible.builtin.include_tasks: Include_Tasks_GetVcfBinaries.yml
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+
     - name: Wait until all the VCF binaries are downloaded
       ansible.builtin.include_tasks: Include_Tasks_WaitForVcfBinary.yml
-      loop: "{{ Nested_VCFInstaller.BinaryManagement.VCF.Binaries }}"
+      loop: "{{ VCFBinaries | default([]) }}"
       loop_control:
         loop_var: Binary
         label: "{{ Binary.Type }}"
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Binary.Download | default(true)
 
     - name: Obtain API tokens from the VCF Installer API
       ansible.builtin.uri:

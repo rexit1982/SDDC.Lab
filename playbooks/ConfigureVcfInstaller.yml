@@ -178,6 +178,11 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
 
+    - name: Get the VCF binaries for the selected VCF release
+      ansible.builtin.include_tasks: Include_Tasks_GetVcfBinaries.yml
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+
     - name: Check if the VCF binaries are already downloaded
       ansible.builtin.uri:
         url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/bundles/download-status?bundleId={{ item.ID }}
@@ -192,7 +197,9 @@
       register: vcfinstaller_downloadstatus_check
       retries: 30
       delay: 60
-      loop: "{{ Nested_VCFInstaller.BinaryManagement.VCF.Binaries }}"
+      loop: "{{ VCFBinaries | default([]) }}"
+      loop_control:
+        label: "{{ item.Type }}"
       when:
         - Deploy.Product.VCFInstaller.Deploy
 
@@ -214,12 +221,12 @@
           }
         return_content: true
         status_code: 202
-      loop: "{{ Nested_VCFInstaller.BinaryManagement.VCF.Binaries }}"
+      loop: "{{ VCFBinaries | default([]) }}"
       loop_control:
         index_var: idx
+        label: "{{ item.Type }}"
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - item.Download | default(true)
         - vcfinstaller_downloadstatus_check.results[idx] is defined
         - vcfinstaller_downloadstatus_check.results[idx].json is defined
         - vcfinstaller_downloadstatus_check.results[idx].json.elements is defined

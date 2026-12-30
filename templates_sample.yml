@@ -483,6 +483,8 @@ Template:
       Template: ESXi_v9.x.x_Kickstart.j2
     "9.00":
       Template: ESXi_v9.x.x_Kickstart.j2
+    "9.1.2":
+      Template: ESXi_v9.x.x_Kickstart.j2
 
 ##
 ## ██    ██  ██████ ███████ ██ ███    ██ ███████ ████████  █████  ██      ██      ███████ ██████
