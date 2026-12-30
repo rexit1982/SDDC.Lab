@@ -49,9 +49,11 @@ esxcli network ip dns server add --server={{ Common.DNS.Server2.IPv4 }}
 esxcli system ntp set --server={{ Common.NTP.Server1.IPv4 }} --server={{ Common.NTP.Server2.IPv4 }}
 esxcli system ntp set --enabled=true
 
+{% if Deploy.Software.VCFInstaller.Version is version('9.1.1', '<') %}
 # Change ESX acceptance level to CommunitySupported and install the Nested vSAN ESA Hardware Mock VIB
 esxcli software acceptance set --level CommunitySupported
 esxcli software vib install -v https://github.com/lamw/nested-vsan-esa-mock-hw-vib/releases/download/1.0/nested-vsan-esa-mock-hw.vib
+{% endif %}{# VCF 9.1.1 and later accept the nested disks without this VIB #}
 
 # Enable resync traffic optimization to prevent health warning triggered by running vSAN ESA with nested ESX (10GbE NICs)
 esxcli system settings advanced set -i 1 -o /VSAN/DOMNetworkSchedulerThrottleComponent

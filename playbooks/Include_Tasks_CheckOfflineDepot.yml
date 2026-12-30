@@ -1,0 +1,84 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_CheckOfflineDepot.yml
+##
+##    Purpose: Checks if the offline depot contains the files of the VCF binaries which will be downloaded.  The file names
+##             come from the product version catalog of the depot.  The playbook stops if none of the files are available,
+##             which usually means that the web root of the depot is wrong.  If only some are missing, they are displayed.
+##
+##  Variables: VCFBinaries - List of Type, Version, and ID (see Include_Tasks_GetVcfBinaries.yml)
+##
+---
+- name: Get the product version catalog from the offline depot
+  ansible.builtin.uri:
+    url: "{{ local_depoturl }}/PROD/metadata/productVersionCatalog/v1/productVersionCatalog.json"
+    validate_certs: false
+    timeout: 120
+    url_username: "{{ local_depotuser }}"
+    url_password: "{{ local_depotpassword }}"
+    force_basic_auth: "{{ local_depotuser | length > 0 }}"
+    return_content: true
+  vars: &DepotVars
+    local_depotbyurl: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) | length > 0 }}"
+    local_depoturl: "{{ (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL if local_depotbyurl
+                         else 'https://' ~ Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN ~ ':' ~ Nested_VCFInstaller.DepotSettings.OfflineDepot.Port)
+                        | regex_replace('/+$', '') }}"
+    local_depotuser: "{{ '' if local_depotbyurl else Nested_VCFInstaller.DepotSettings.OfflineDepot.Username }}"
+    local_depotpassword: "{{ '' if local_depotbyurl else Nested_VCFInstaller.DepotSettings.OfflineDepot.Password }}"
+  register: vcfdepot_catalog
+  failed_when: false
+
+- name: Determine which files the VCF binaries consist of
+  ansible.builtin.set_fact:
+    VCFDepotFiles: |-
+      {%- set IDs = VCFBinaries | map(attribute='ID') | list -%}
+      {%- set Result = [] -%}
+      {%- for Component, Versions in ((vcfdepot_catalog.json | default({}, true)).patches | default({}, true)).items() -%}
+      {%-   for Item in Versions -%}
+      {%-     for Bundle in (Item.artifacts | default({}, true)).bundles | default([], true) if Bundle.id | default('') in IDs -%}
+      {%-       for File in Bundle.binaries | default([], true) if File.fileName is defined -%}
+      {%-         set _ = Result.append('PROD/COMP/' ~ Component ~ '/' ~ File.fileName) -%}
+      {%-       endfor -%}
+      {%-     endfor -%}
+      {%-   endfor -%}
+      {%- endfor -%}
+      {{ Result | unique }}
+
+- name: Check if the files are available
+  ansible.builtin.uri:
+    url: "{{ local_depoturl }}/{{ item }}"
+    validate_certs: false
+    timeout: 30
+    method: HEAD
+    url_username: "{{ local_depotuser }}"
+    url_password: "{{ local_depotpassword }}"
+    force_basic_auth: "{{ local_depotuser | length > 0 }}"
+  vars: *DepotVars
+  register: vcfdepot_files
+  failed_when: false
+  loop: "{{ VCFDepotFiles }}"
+
+- name: Determine which files are missing
+  ansible.builtin.set_fact:
+    VCFDepotFilesMissing: "{{ vcfdepot_files.results | rejectattr('status', 'equalto', 200) | map(attribute='item') | list }}"
+
+- name: Display the result of the offline depot check
+  ansible.builtin.debug:
+    msg: |-
+      {% if VCFDepotFiles | length == 0 %}
+      The files on the offline depot could not be checked, because its product version catalog could not be read.
+      {% elif VCFDepotFilesMissing | length == 0 %}
+      The offline depot contains all {{ VCFDepotFiles | length }} files.
+      {% else %}
+      WARNING: {{ VCFDepotFilesMissing | length }} of {{ VCFDepotFiles | length }} files were not found on the offline depot: {{ VCFDepotFilesMissing | join(', ') }}
+      {% endif %}
+
+- name: Stop if the offline depot contains none of the files
+  ansible.builtin.fail:
+    msg: >-
+      The offline depot has a catalog, but none of the files for VCF {{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}.
+      Verify that the binaries were downloaded to the depot, and that its web root is the directory which contains PROD.
+  when:
+    - VCFDepotFiles | length > 0
+    - VCFDepotFilesMissing | length == VCFDepotFiles | length

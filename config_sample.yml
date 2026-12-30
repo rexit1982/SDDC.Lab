@@ -999,7 +999,8 @@ Nested_VCFInstaller:
       Configure: true
     OfflineDepot:
       Configure: false
-      FQDN: "{{ SiteCode }}-depot.{{ Common.DNS.Domain }}"
+      URL:                                                # Use this for a depot without a login (i.e. http://192.168.1.10:80).  FQDN, Port, Username, and Password are then ignored.  Requires VCF 9.1.1 or later.
+      FQDN: "{{ SiteCode }}-depot.{{ Common.DNS.Domain }}"  # Can also be an IP address.  VCF 9.1.1 and later do not accept names that end with .lab, .local, or .internal.
       Port: 443
       Username: vmware
       Password: "{{ Common.Password.Nested }}"
@@ -1074,6 +1075,8 @@ Nested_VCFInstaller:
           Appliance:
             FQDN: "{{ SiteCode }}-vcf-automation.{{ Common.DNS.Domain }}"
             VMName: "{{ SiteCode }}-vcf-automation"
+            Deployment:
+              Size:  "{{ 'medium' if Deploy.Setting.VCFDeploymentModel == 'HA' else 'small' }}"      # Used by VCF 9.1
             Address:
               IPv4:
                 Address: "{{ Net.Management.IPv4.Network }}.54"
