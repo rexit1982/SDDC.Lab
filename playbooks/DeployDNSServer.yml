@@ -183,9 +183,20 @@
         - ubuntu_status is failed
         - Deploy.Product.DNSServer.Deploy
 
+    - name: Add packages to the custom Ubuntu ISO that are not part of the Ubuntu ISO
+      ansible.builtin.include_tasks: Include_Tasks_DownloadUbuntuPackages.yml
+      vars:
+        UbuntuISOFolder: "{{ Target.TempFolder }}/isos/{{ Deploy.Software.DNSServer.Vendor }}_{{ Deploy.Software.DNSServer.Product }}_{{ Deploy.Software.DNSServer.Version }}"
+        UbuntuPackageFolder: "{{ Deploy.Software.DNSServer.Directory }}/packages"
+        UbuntuAptFolder: "{{ Target.TempFolder }}/apt"
+      when:
+        - ubuntu_status is failed
+        - Deploy.Product.DNSServer.Deploy
+        - var_ubuntuconfiguration.Configuration.LocalPackages is defined
+
     - name: Create custom Ubuntu ISO
       ansible.builtin.command: "xorriso -as mkisofs -r \
-                                -V 'Ubuntu 22.04 LTS AUTO (EFIBIOS)' \
+                                -V 'Ubuntu {{ Deploy.Software.DNSServer.Version }} LTS AUTO (EFIBIOS)' \
                                 -o {{ Target.TempFolder }}/{{ Deploy.Software.DNSServer.File }} \
                                 --grub2-mbr {{ Target.TempFolder }}/isos/BOOT/1-Boot-NoEmul.img  \
                                 -partition_offset 16 \
@@ -272,7 +283,7 @@
         schema: vsphere
       register: vm_facts
       until: vm_facts.instance.guest.hostName is search(Nested_DNSServer.FQDN)
-      retries: 30
+      retries: 90          # The installer also downloads security updates, which can take well over 30 minutes
       delay: 60
       when:
         - ubuntu_status is failed

@@ -3309,6 +3309,9 @@
 ## Dev-v9.0.0 30-DECEMBER-2026
 
 ### Added by Aaron
+  - ```software_sample.yml```: Added newer releases of vCenter Server, ESXi, NSX, Log Insight, NSX Advanced Load Balancer, vSphere Replication, Cloud Builder, SDDC Manager, SSPI, and the VCF Import Tool.  None of them have been tested with a deployment.
+  - ```software_sample.yml```: Corrected the SDDC Manager 5.2.1 file name, which was entered as the URL, and the version of NSX Advanced Load Balancer 31.1.1.
+  - ```templates_sample.yml```: Added the new vCenter Server and ESXi versions, along with 8.00U3E, which was missing.
   - ```config_sample.yml```: ```DeployVCF``` now defaults to ```false```, because the sample selects ESXi 8 and does not deploy the VCF Installer.
   - ```config_sample.yml```: Corrected the VCF Installer address used when ```UseDNS``` is ```false```.
   - ```playbooks/ValidateConfiguration.yml```: Added checks for VCF deployments: VCF Installer enabled, ESX 9 or later, and exactly one depot configured.
@@ -3317,8 +3320,17 @@
   - ```playbooks/UpdateDNS.yml``` and ```playbooks/CleanupDNS.yml```: Corrected the variable used for the IPv6 PTR records of VCF clusters.
   - ```templates_sample.yml```: vCenter 9.00 now uses the vCenter template when the target is a vCenter Server.
   - ```README.md```: Added the settings needed for a VCF 9 deployment.
+  - ```software_sample.yml```: Added ESX 9.1.2 and VCF Installer 9.1.2.  VCF 9.1.2 can not be deployed until its deployment template is added.
+  - ```templates_sample.yml```: Added ESX 9.1.2.
+  - ```playbooks/Include_Tasks_GetVcfBinaries.yml```: New file which asks the VCF Installer for the binaries of the selected VCF release.
+  - ```config_sample.yml```: Replaced the fixed bundle IDs in ```Nested_VCFInstaller.BinaryManagement``` with ```ReleaseVersion``` and ```Exclude```.
+  - ```config_sample.yml``` and ```templates/Pod_Config.j2```: Added ```Deploy.Setting.VCFDeploymentModel``` to deploy a VCF management domain as ```Simple``` or ```HA```.
+  - ```config_sample.yml```: Added the names and addresses of the VCF 9.1 services and of the additional HA nodes.  This uses .30 to .49, .61 to .69, and .75 to .77 on the Management network.
+  - ```templates/VCF_v9.0.0.0.j2```: Added the additional nodes for the ```HA``` deployment model.
+  - ```playbooks/ValidateConfiguration.yml```: Added checks for the VCF deployment model and the number of management hosts.
   - Be sure to update your:
     - ```config.yml```
+    - ```software.yml```
     - ```templates.yml```
   - Updated the Ansible versions.  Ansible 14 needs Python 3.12 or later on the Ansible controller (Ubuntu 24.04 or later):
     - ```pip3_requirements.txt```: ```ansible``` is now 14.7.0.  ```vcf-sdk``` replaces ```vmware-vcenter```, ```vmware-vapi-common-client``` and the vSphere Automation SDK.  Added ```six```.
@@ -3331,3 +3343,25 @@
   - Be sure to run on your Ansible controller:
     - ```pip3 install --upgrade -r ~/git/SDDC.Lab/pip3_requirements.txt```
     - ```ansible-galaxy collection install --upgrade -r ~/git/SDDC.Lab/requirements.yml```
+
+### Added by Aaron Ellis
+  - Added support for Ubuntu Server 26.04 LTS for the DNS/NTP server, which is now the default version.  Version 22.04 can still be selected.  (NOT YET TESTED with a full deployment on vSphere)
+  - New template files:
+    - ```templates/DNSServer_v26.04_runbook.j2```
+    - ```templates/Ubuntu_v26.04_grub.j2```
+    - ```templates/Ubuntu_v26.04_meta-data.j2```
+    - ```templates/Ubuntu_v26.04_Netplan.j2```: Matches the network interface by ```en*``` instead of a fixed interface name.
+    - ```templates/Ubuntu_v26.04_user-data.j2```: Installs without internet access.  Security updates are installed by the VM itself after the deployment.
+    - ```templates/Ubuntu_LocalPackages_apt.conf.j2``` and ```templates/Ubuntu_LocalPackages_sources.list.j2```: Used to download packages for the custom ISO.
+    - ```templates/Webmin_developers-key.asc```: Current Webmin signing key.
+    - ```templates/BIND_v9.20_named.conf```: Ubuntu 26.04 no longer ships ```named.conf.default-zones```, so this includes ```named.conf.root-hints``` instead.
+    - ```templates/Chrony_v4_sddc-lab.conf.j2```: Ubuntu 26.04 no longer has the ```ntp``` package, so chrony now provides time to the lab.
+  - Updated ```playbooks/DeployDNSServer.yml``` so that the volume label of the custom ISO follows the selected Ubuntu version.
+  - Increased the time ```playbooks/DeployDNSServer.yml``` waits for the Ubuntu installation from 30 to 90 minutes.
+  - Added ```playbooks/Include_Tasks_DownloadUbuntuPackages.yml```, which downloads the packages that are missing on the Ubuntu 26.04 ISO to the software repository, and adds them to the custom ISO.  They are only downloaded again when the ISO or the list of packages changes.
+  - Changed the Ubuntu Server 22.04 and 24.04 downloads in ```software_sample.yml``` to the v22.04.5 and v24.04.5 release images, as the daily build location does not always contain an amd64 image.
+  - Be sure to update your:
+    - ```config.yml```
+    - ```software.yml```
+    - ```templates.yml```
+  - Be sure to run ```utils/Util_CreateSoftwareDir.yml``` to create the software directory for Ubuntu Server 26.04.

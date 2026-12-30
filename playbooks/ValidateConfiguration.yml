@@ -1058,6 +1058,61 @@
         - not Deploy.Setting.DeployESXiOnly
 
 ##
+## Verify VCF deployment model is valid
+##
+    - name: Verify VCF deployment model is valid
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: The VCF deployment model must be either Simple or HA.
+
+            Deploy.Setting.VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Setting.VCFDeploymentModel not in ['Simple', 'HA']
+
+    - name: Set flag if issue found - Verify VCF deployment model is valid
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Setting.VCFDeploymentModel not in ['Simple', 'HA']
+
+##
+## Verify enough VCF management hosts are deployed
+##
+    - name: Verify enough VCF management hosts are deployed
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: The Simple deployment model requires at least 3 management hosts, and HA requires at least 4.
+
+            Deploy.Setting.VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
+                       Management hosts to be deployed: {{ Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+
+    - name: Set flag if issue found - Verify enough VCF management hosts are deployed
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+
+##
 ## Verify exactly one VCF Installer depot is configured
 ##
     - name: Verify exactly one VCF Installer depot is configured

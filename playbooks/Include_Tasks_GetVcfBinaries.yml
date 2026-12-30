@@ -1,0 +1,100 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_GetVcfBinaries.yml
+##
+##    Purpose: Asks the VCF Installer which binaries it needs to deploy the selected VCF release, and saves their names,
+##             versions, and bundle IDs in the VCFBinaries list.
+##
+##  Variables: Nested_VCFInstaller.BinaryManagement.ReleaseVersion - VCF release to deploy (i.e. 9.1.2.0)
+##             Nested_VCFInstaller.BinaryManagement.Exclude        - Names of components which should not be downloaded
+##             BinaryLookupRetries                                 - Number of checks while the list is still empty
+##             BinaryLookupDelay                                   - Seconds between checks
+##
+##    Returns: VCFBinaries - List of Type, Version, and ID
+##             vcfinst_token - API access token
+##
+##      Notes: A component can be listed with more than one version, for example the original version and an express patch.
+##             The original version starts with the release number (9.1.2.0.xxxxx), and is the one that is used.  If there is
+##             no such version, then the latest version is used.
+##
+---
+- name: Obtain API tokens from the VCF Installer API
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/tokens
+    validate_certs: false
+    timeout: 15
+    method: POST
+    body_format: json
+    body: |
+      {
+      "username": "{{ Nested_VCFInstaller.Credential.local.Name }}",
+      "password": "{{ Nested_VCFInstaller.Credential.local.Password }}"
+      }
+    return_content: true
+    status_code: 200
+  register: vcfinst_token
+
+- name: "Get the list of binaries for VCF {{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}"
+  ansible.builtin.uri:
+    url: "https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/releases/VCF/release-components\
+          ?releaseVersion={{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}&imageType=INSTALL&automatedInstall=true"
+    validate_certs: false
+    timeout: 60
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: vcfinst_components
+  until:
+    - vcfinst_components.status == 200
+    - vcfinst_components.json.elements | default([], true) | map(attribute='components', default=[]) | flatten | length > 0
+  retries: "{{ BinaryLookupRetries | default(20) }}"
+  delay: "{{ BinaryLookupDelay | default(30) }}"
+  ignore_errors: true
+
+- name: Select one binary for each component
+  ansible.builtin.set_fact:
+    VCFBinaries: |-
+      {%- set Release = Nested_VCFInstaller.BinaryManagement.ReleaseVersion -%}
+      {%- set Exclude = Nested_VCFInstaller.BinaryManagement.Exclude | default([], true) | map('upper') | list -%}
+      {%- set Result = [] -%}
+      {%- for Element in (vcfinst_components.json | default({}, true)).elements | default([], true)
+            if Element.releaseVersion | default(Release) == Release -%}
+      {%-   for Component in Element.components | default([], true) if Component.name | upper not in Exclude -%}
+      {%-     set Found = namespace(Original=none, Latest=none) -%}
+      {%-     for Item in Component.versions | default([], true) -%}
+      {%-       set Bundles = Item.artifacts.bundles | default([], true) | selectattr('type', 'equalto', 'INSTALL') | list -%}
+      {%-       if Bundles -%}
+      {%-         set Candidate = {'Type': Component.name, 'Version': Item.productVersion, 'ID': Bundles[0].id} -%}
+      {%-         if Item.productVersion.startswith(Release ~ '.')
+                    and (Found.Original is none or Item.productVersion is version(Found.Original.Version, '>')) -%}
+      {%-           set Found.Original = Candidate -%}
+      {%-         endif -%}
+      {%-         if Found.Latest is none or Item.productVersion is version(Found.Latest.Version, '>') -%}
+      {%-           set Found.Latest = Candidate -%}
+      {%-         endif -%}
+      {%-       endif -%}
+      {%-     endfor -%}
+      {%-     if Found.Latest is not none -%}
+      {%-       set _ = Result.append(Found.Original or Found.Latest) -%}
+      {%-     endif -%}
+      {%-   endfor -%}
+      {%- endfor -%}
+      {{ Result }}
+
+- name: Stop if the VCF Installer does not offer the selected VCF release
+  ansible.builtin.fail:
+    msg: >-
+      The VCF Installer has no binaries for VCF {{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}.  Verify that the
+      depot is connected and contains this release, and that Deploy.Software.VCFInstaller.Version is correct.
+  when:
+    - VCFBinaries | length == 0
+
+- name: Display the selected VCF binaries
+  ansible.builtin.debug:
+    msg: "{{ item.Type }} {{ item.Version }} ({{ item.ID }})"
+  loop: "{{ VCFBinaries }}"
+  loop_control:
+    label: "{{ item.Type }}"

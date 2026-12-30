@@ -288,7 +288,8 @@ When a Pod is deployed, various components are deployed as part of that Pod.  Ea
 | 26 | SDDC Manager | SDDC Manager Appliance | pod-240-sddcmanager | No |
 | 27 | Cloud Builder | Cloud Builder Appliance | pod-240-cloudbuilder | No |
 | 28 | SSPI Appliance | Security Services Platform Installer Appliance | pod-240-sspi | No |
-| Thru 49 | Reserved | Reserved for Future Management VMs/Services | | |
+| 29 | Reserved | Reserved for Future Management VMs/Services | | |
+| 30-49 | VCF Services Runtime | Address pool of the VCF services runtime cluster (VCF 9.1) |  | No |
 | 50 | VCF Installer | VCF Installer Appliance | pod-240-vcf-installer | No |
 | 51 | VCF Operations | VCF Operations Appliance | pod-240-vcf-operations | No |
 | 52 | VCF Operations Collector | VCF Operations Collector Appliance | pod-240-vcf-operationscollector | No |
@@ -300,10 +301,20 @@ When a Pod is deployed, various components are deployed as part of that Pod.  Ea
 | 58 | VCF Mgmt LM VIP | NSX Local Manager VIP in the VCF management domain | pod-240-vcf-mgmt-nsx-lm | No |
 | 59 | VCF Mgmt LM-1 | NSX Local Manager Node 1 in the VCF management domain | pod-240-vcf-mgmt-nsx-lm-1 | No |
 | 60 | VCF SDDC Manager | SDDC Manager Appliance in VCF | pod-240-vcf-sddcmanager | No |
-| Thru 69 | Reserved | Reserved for Future Management VMs/Services | | |
+| 61 | VCF Services Runtime | VCF services runtime cluster (VCF 9.1) | pod-240-vcf-runtime | No |
+| 62 | VCF Fleet Services | Fleet components (VCF 9.1) | pod-240-vcf-fleet | No |
+| 63 | VCF Instance Services | Instance components (VCF 9.1) | pod-240-vcf-instance | No |
+| 64 | VCF Identity Broker | Identity broker (VCF 9.1) | pod-240-vcf-identitybroker | No |
+| 65 | VCF License Server | License server (VCF 9.1) | pod-240-vcf-license | No |
+| 66 | VCF Automation Runtime | VCF Automation services runtime cluster (VCF 9.1) | pod-240-vcf-automation-runtime | No |
+| 67-69 | VCF Automation Node IP 3-5 | VCF Automation IP 3 to 5 (VCF 9.0 HA and VCF 9.1) |  | No |
 | 70 | VCF WLD vCenter | vCenter Server Appliance for the VCF workload domain | pod-240-vcf-wld-vcenter | No |
 | 71 | VCF WLD LM VIP | NSX Local Manager VIP in the VCF workload domain | pod-240-vcf-mgmt-wld-lm | No |
 | 72 | VCF WLD LM-1 | NSX Local Manager Node 1 in the VCF workload domain | pod-240-vcf-mgmt-wld-lm-1 | No |
+| 73-74 | Reserved | NSX Local Manager Nodes 2 and 3 in the VCF workload domain | | |
+| 75 | VCF Mgmt LM-2 | NSX Local Manager Node 2 in the VCF management domain (HA) | pod-240-vcf-mgmt-nsx-lm-2 | No |
+| 76 | VCF Mgmt LM-3 | NSX Local Manager Node 3 in the VCF management domain (HA) | pod-240-vcf-mgmt-nsx-lm-3 | No |
+| 77 | VCF Operations Replica | VCF Operations replica node (HA) | pod-240-vcf-operations-replica | No |
 | Thru 89 | Reserved | Reserved for Future Management VMs/Services | | |
 | 90 | Reserved | User Deployed 3rd Party Appliances | | |
 | Thru 100 | Reserved | User Deployed 3rd Party Appliances | | |
@@ -527,6 +538,21 @@ SDDC.Lab can deploy a VCF 9 management domain inside a Pod.  To do so, change th
 | ```Nested_VCFInstaller.DepotSettings``` | Enable either ```OnlineDepot``` or ```OfflineDepot```, but not both |
 
 If you use the online depot, also enter your Broadcom download token in ```software.yml```.  ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
+
+```Deploy.Setting.VCFDeploymentModel``` selects the size of the management domain:
+
+| Component | ```Simple``` | ```HA``` |
+|-----------|--------|----|
+| Management hosts | 3 or more | 4 or more |
+| NSX Managers | 1 | 3 |
+| VCF Operations | 1 extra small node | 2 small nodes (primary and replica) |
+| VCF Automation 9.0 (if included) | 2 addresses | 4 addresses |
+
+DNS records are created for the components of both deployment models, and for VCF 9.0 and VCF 9.1.
+
+SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  To skip a component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
+
+VCF 9.1.2 can not be deployed yet.  Its software is listed in ```software_sample.yml```, but the VCF deployment template is still missing.  You can already select ESX 9.1.2 for the nested hosts, but that has not been tested.
 
 ### DNS Record Creation (v8)
 SDDC.Lab now allows users to automate the creation of additional DNS A, AAAA, and PTR records as part of a pod deployment.  A new ```DNS_Records``` section was added to the ```config_sample.yml``` file to support this feature.  Both IPv4 and IPv6 are supported.  If multiple IP addresses are listed in the ```Addresses``` list, then the first IPv4 and IPv6 address listed is used to create the IPv4 'A' and IPv6 'AAAA' DNS records, respectively.  DNS 'PTR' records are created for all IP addresses.  When SDDC.Lab pods are removed using the ```Undeploy.yml``` playbook, all DNS records are cleaned up.

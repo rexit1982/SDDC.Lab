@@ -111,6 +111,8 @@ Deploy:
     EnableSSH: true                                       # EnableSSH - Allow SSH access to the deployed components.
     DeployESXiOnly: false                                 # DeployESXiOnly - Set to "True" if you want to deploy a Pod with a router, the optional DNS server, and ESXi Hosts only.
     DeployVCF: false                                      # DeployVCF - Set to "true" if you want to deploy a Pod with a router, the optional DNS server, and a VCF instance
+    VCFDeploymentModel: Simple                            # Simple = One node for each component (at least 3 management hosts)
+                                                          # HA     = Several nodes for NSX and VCF Operations (at least 4 management hosts)
   Software:
     Options:
       UseLocalInstaller: true
@@ -154,7 +156,7 @@ Deploy:
     DNSServer:                                            # Label used for selection of which template to use during deployment (templates.yml)
       Vendor:  Ubuntu                                     # Indicates software vendor  you want to deploy from the software repository (software.yml)
       Product: Server                                     # Indicates software product you want to deploy from the software repository (software.yml)
-      Version: '22.04'                                    # Must be "22.04",  Other options have been deprecated
+      Version: '26.04'                                    # Must be "26.04" (recommended) or "22.04".  Other options have been deprecated
       Patch:   false
       Config:  "{{ SiteCode }}-Ubuntu.conf"
       Installer: "{{ SiteCode }}-Installer-Ubuntu"
@@ -1002,41 +1004,9 @@ Nested_VCFInstaller:
       Username: vmware
       Password: "{{ Common.Password.Nested }}"
 
-  BinaryManagement:
-    VCF:
-      Binaries:
-        - Type: SDDC_MANAGER
-          ID: 4c87b25f-d6d1-57bd-946e-ab39fd9004b3
-          Download: true
-        - Type: VRA
-          ID: 244dcbc0-d592-540c-893a-95eb07877a23
-          Download: true
-        - Type: VROPS
-          ID: 28ca23b6-4688-53ae-af9c-ae1d4d50d9f1
-          Download: true
-        - Type: VCF_OPS_CLOUD_PROXY
-          ID: 22f49cc3-357f-5d2d-94ad-bf78ed7c0996
-          Download: true
-        - Type: VRSLCM
-          ID: 4c209b46-cc8a-5604-978f-70d8dc1014d3
-          Download: true
-        - Type: NSX_T_MANAGER
-          ID: 094257b5-5b54-5199-9ebb-562c59a1f47a
-          Download: true
-        - Type: vCenter
-          ID: c90008b8-3e0d-5556-a264-3cfdb4367286
-          Download: true
-    VVF:
-      Binaries:
-        - Type: SDDC_MANAGER
-          ID: 4c87b25f-d6d1-57bd-946e-ab39fd9004b3
-          Download: true
-        - Type: VROPS
-          ID: 28ca23b6-4688-53ae-af9c-ae1d4d50d9f1
-          Download: true
-        - Type: vCenter
-          ID: c90008b8-3e0d-5556-a264-3cfdb4367286
-          Download: true
+  BinaryManagement:                                       # The VCF Installer provides the list of binaries which belong to the VCF release
+    ReleaseVersion: "{{ Deploy.Software.VCFInstaller.Version }}.0"
+    Exclude: []                                           # Names of components not to download (i.e. [VRA]).  A component used by the VCF deployment is required.
 
   Deploy:
     WorkflowType: VCF
@@ -1062,7 +1032,7 @@ Nested_VCFInstaller:
             FQDN: "{{ SiteCode }}-vcf-operations.{{ Common.DNS.Domain }}"
             VMName: "{{ SiteCode }}-vcf-operations"
             Deployment:
-              Size:  xsmall
+              Size:  "{{ 'small' if Deploy.Setting.VCFDeploymentModel == 'HA' else 'xsmall' }}"
             Address:
               IPv4:
                 Address: "{{ Net.Management.IPv4.Network }}.51"
@@ -1116,9 +1086,15 @@ Nested_VCFInstaller:
               IPv4:
                 Address1: "{{ Net.Management.IPv4.Network }}.55"
                 Address2: "{{ Net.Management.IPv4.Network }}.56"
+                Address3: "{{ Net.Management.IPv4.Network }}.67"       # Address3 and Address4 are used by VCF 9.0 HA and by VCF 9.1
+                Address4: "{{ Net.Management.IPv4.Network }}.68"
+                Address5: "{{ Net.Management.IPv4.Network }}.69"       # Address5 is used by VCF 9.1
               IPv6:
                 Address1: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(55) }}"
                 Address2: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(56) }}"
+                Address3: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(67) }}"
+                Address4: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(68) }}"
+                Address5: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(69) }}"
       vCenter:
         Credential:
           root:
@@ -1190,6 +1166,115 @@ Nested_VCFInstaller:
                 Address: "{{ Net.Management.IPv4.Network }}.60"
               IPv6:
                 Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(60) }}"
+
+      ##
+      ## VCF 9.1 services.  Each name needs its own address, outside of the ServicesRuntime address pool.
+      ##
+      ServicesRuntime:                                    # Cluster which runs the VCF management services
+        Credential:
+          system:
+            Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-runtime.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-runtime"
+            Deployment:
+              Size:  "{{ 'small_ha' if Deploy.Setting.VCFDeploymentModel == 'HA' else 'small' }}"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.61"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(61) }}"
+          Node:
+            InternalClusterCIDR: 198.18.0.0/15
+            Address:                                      # Address pool of the cluster nodes.  At least 12 addresses.
+              IPv4:
+                StartIPAddress: "{{ Net.Management.IPv4.Network }}.30"
+                EndIPAddress:   "{{ Net.Management.IPv4.Network }}.49"
+      FleetServices:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-fleet.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-fleet"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.62"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(62) }}"
+      InstanceServices:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-instance.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-instance"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.63"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(63) }}"
+      IdentityBroker:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-identitybroker.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-identitybroker"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.64"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(64) }}"
+      LicenseServer:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-license.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-license"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.65"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(65) }}"
+      AutomationRuntime:                                  # Cluster which runs VCF Automation
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-automation-runtime.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-automation-runtime"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.66"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(66) }}"
+
+      ##
+      ## Additional nodes.  They are deployed when Deploy.Setting.VCFDeploymentModel is HA.
+      ##
+      NSXNode2:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-mgmt-nsx-lm-2.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-mgmt-nsx-lm-2"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.75"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(75) }}"
+      NSXNode3:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-mgmt-nsx-lm-3.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-mgmt-nsx-lm-3"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.76"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(76) }}"
+      VCFOperationsReplica:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-operations-replica.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-operations-replica"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.77"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(77) }}"
       vSAN:
         Datastore: "{{ SiteCode }}-mgmt-cluster1-ds-vsan01"
 

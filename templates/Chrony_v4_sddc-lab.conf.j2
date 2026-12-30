@@ -1,0 +1,11 @@
+#
+# File: /etc/chrony/conf.d/sddc-lab.conf
+#
+
+# Serve time to all lab clients (IPv4 and IPv6).  Without this, chrony only acts as a client.
+allow
+
+# Ubuntu's default time sources all use NTS, which needs outbound TCP/4460.  Add a plain NTP pool, and permit it to be
+# used on its own, so that time still synchronizes in environments where only UDP/123 is allowed out.
+pool ntp.ubuntu.com iburst maxsources 4
+authselectmode ignore

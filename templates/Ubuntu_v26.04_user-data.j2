@@ -1,0 +1,40 @@
+#cloud-config
+autoinstall:
+  version: 1
+  locale: {{ Nested_DNSServer.OS.Locale }}
+  keyboard:
+    layout: {{ Nested_DNSServer.OS.Keyboard.Layout }}
+    variant: {{ Nested_DNSServer.OS.Keyboard.Variant }}
+  # The gateway is left out on purpose, and gets configured after the installation.  Without a default route, the installer
+  # does not use the internet, and also skips downloading security updates.
+  network:
+    version: 2
+    ethernets:
+      primary:
+        match:
+          name: "en*"
+        dhcp4: false
+        dhcp6: false
+        accept-ra: false
+        addresses:
+          - {{ Nested_DNSServer.OS.Network.IPv4.Address }}/{{ Nested_DNSServer.OS.Network.IPv4.Prefix }}
+          - "{{ Nested_DNSServer.OS.Network.IPv6.Address }}/{{ Nested_DNSServer.OS.Network.IPv6.Prefix }}"
+        nameservers:
+          addresses:
+            - {{ Nested_DNSServer.OS.Network.IPv4.DNS }}
+            - "{{ Nested_DNSServer.OS.Network.IPv6.DNS }}"
+          search:
+            - {{ Common.DNS.Domain }}
+  identity:
+    hostname: {{ Nested_DNSServer.FQDN }}
+    username: {{ Nested_DNSServer.OS.Credential.User }}
+    password: "$6$ryx4qBcSL3V1qKaU$UVKN5KO0gwjUqha0OQkGX8CL/Dbp3NCPo52vEvXO1/2s3NkFcvw540HPWc1g6/7UFEmYEbeRXFdttuguFsvj00" # VMware1!
+  ssh:
+    install-server: yes
+  apt:
+    geoip: false
+    fallback: offline-install
+  late-commands:
+{% for Command in var_ubuntuconfiguration.Configuration.Commands %}
+    - {{ Command.Name }}
+{% endfor %}{# Command #}
