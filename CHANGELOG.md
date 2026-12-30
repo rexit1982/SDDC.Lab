@@ -3309,6 +3309,9 @@
 ## Dev-v9.0.0 30-DECEMBER-2026
 
 ### Added by Aaron
+  - ```software_sample.yml```: Added newer releases of vCenter Server, ESXi, NSX, Log Insight, NSX Advanced Load Balancer, vSphere Replication, Cloud Builder, SDDC Manager, SSPI, and the VCF Import Tool.  None of them have been tested with a deployment.
+  - ```software_sample.yml```: Corrected the SDDC Manager 5.2.1 file name, which was entered as the URL, and the version of NSX Advanced Load Balancer 31.1.1.
+  - ```templates_sample.yml```: Added the new vCenter Server and ESXi versions, along with 8.00U3E, which was missing.
   - ```config_sample.yml```: ```DeployVCF``` now defaults to ```false```, because the sample selects ESXi 8 and does not deploy the VCF Installer.
   - ```config_sample.yml```: Corrected the VCF Installer address used when ```UseDNS``` is ```false```.
   - ```playbooks/ValidateConfiguration.yml```: Added checks for VCF deployments: VCF Installer enabled, ESX 9 or later, and exactly one depot configured.
