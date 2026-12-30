@@ -1000,6 +1000,89 @@
         - not Deploy.Setting.DeployESXiOnly
 
 ##
+## Verify VCF Installer is enabled when deploying VCF
+##
+    - name: Verify VCF Installer is enabled when deploying VCF
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+                        Issue: VCF can not be deployed without the VCF Installer.
+
+            Deploy.Setting.DeployVCF: {{ Deploy.Setting.DeployVCF }}
+            Deploy.Product.VCFInstaller.Deploy: {{ Deploy.Product.VCFInstaller.Deploy }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Product.VCFInstaller.Deploy
+        - not Deploy.Setting.DeployESXiOnly
+
+    - name: Set flag if issue found - Verify VCF Installer is enabled when deploying VCF
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Product.VCFInstaller.Deploy
+        - not Deploy.Setting.DeployESXiOnly
+
+##
+## Verify ESX version is 9 or later when deploying VCF
+##
+    - name: Verify ESX version is 9 or later when deploying VCF
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+                        Issue: VCF 9 requires ESX 9.  Change Deploy.Software.ESXi.Version.
+
+            Deploy.Software.ESXi.Version: {{ Deploy.Software.ESXi.Version }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - (Deploy.Software.ESXi.Version | string).split('.')[0] | int < 9
+        - not Deploy.Setting.DeployESXiOnly
+
+    - name: Set flag if issue found - Verify ESX version is 9 or later when deploying VCF
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - (Deploy.Software.ESXi.Version | string).split('.')[0] | int < 9
+        - not Deploy.Setting.DeployESXiOnly
+
+##
+## Verify exactly one VCF Installer depot is configured
+##
+    - name: Verify exactly one VCF Installer depot is configured
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+                        Issue: Set either OnlineDepot.Configure or OfflineDepot.Configure to true, but not both.
+
+            Online depot: {{ Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure }}
+            Offline depot: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure }}
+
+          =================================================================================================
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure == Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - not Deploy.Setting.DeployESXiOnly
+
+    - name: Set flag if issue found - Verify exactly one VCF Installer depot is configured
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure == Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - not Deploy.Setting.DeployESXiOnly
+
+##
 ## Verify that Broadcom download token has been changed from the default if VCF Installer online depot is to be configured
 ##
     - name: Verify Broadcom download token

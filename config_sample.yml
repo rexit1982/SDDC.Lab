@@ -110,7 +110,7 @@ Deploy:
     UseDNS: true                                          # UseDNS - Use DNS name resolution within the Pod (recommended). This requires that either "Deploy.Product.DNSServer.Deploy" is set to "True" (recommended) or that a pre-existing, pre-configured DNS server is available.
     EnableSSH: true                                       # EnableSSH - Allow SSH access to the deployed components.
     DeployESXiOnly: false                                 # DeployESXiOnly - Set to "True" if you want to deploy a Pod with a router, the optional DNS server, and ESXi Hosts only.
-    DeployVCF: true                                       # DeployVCF - Set to "true" if you want to deploy a Pod with a router, the optional DNS server, and a VCF instance
+    DeployVCF: false                                      # DeployVCF - Set to "true" if you want to deploy a Pod with a router, the optional DNS server, and a VCF instance
   Software:
     Options:
       UseLocalInstaller: true
@@ -981,7 +981,7 @@ Nested_VCFInstaller:
   Component:
     Appliance:
       VMName: "{{ SiteCode }}-vcf-installer"
-      FQDN: "{% if Deploy.Setting.UseDNS %}{{ SiteCode }}-vcf-installer.{{ Common.DNS.Domain }}{% else %}{{ Net.Management.IPv4.Network }}.29{% endif %}"
+      FQDN: "{% if Deploy.Setting.UseDNS %}{{ SiteCode }}-vcf-installer.{{ Common.DNS.Domain }}{% else %}{{ Net.Management.IPv4.Network }}.50{% endif %}"
       FIPSEnable: false
       Address:
         IPv4:
