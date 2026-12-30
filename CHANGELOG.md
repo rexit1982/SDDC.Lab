@@ -3331,6 +3331,7 @@
   - ```templates/VCF_v9.1.x.j2``` and ```templates_sample.yml```: Added the VCF 9.1 deployment, including the ```HA``` deployment model.
   - ```playbooks/ConfigureVcfInstaller.yml```: Added the online depot login of VCF 9.1, which uses an activation code instead of a download token.
   - ```playbooks/ConfigureVcfInstaller.yml```: Added support for an offline depot without a login (```OfflineDepot.URL```), and a check that the offline depot contains the VCF binaries.
+  - ```utils/Util_VcfOfflineDepot.py```: New script which checks an offline depot for missing files, and copies files which were downloaded by hand to the correct directories.
   - ```playbooks/ValidateConfiguration.yml```: Added a check for offline depot names which VCF 9.1.1 and later do not accept.
   - ```templates/ESX_v9.x.x_Kickstart.j2```: The Nested vSAN ESA Hardware Mock VIB is no longer installed for VCF 9.1.1 and later.
   - Be sure to update your:

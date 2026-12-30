@@ -542,7 +542,7 @@ If you use the online depot:
 * VCF 9.0: Enter your Broadcom download token in ```software.yml```.
 * VCF 9.1: The deployment pauses and displays the Software Depot ID of the new VCF Installer.  Register that ID in the [VCF Business Services console](https://vcf.broadcom.com), and enter the activation code you receive.  Every VCF Installer needs its own code.
 
-If you use an offline depot with VCF 9.1, refer to it by IP address, or by a name that does not end with .lab, .local, or .internal.  Set ```OfflineDepot.URL``` for a depot without a login, such as ```http://192.168.1.10:80```.  The web root must be the directory which contains ```PROD```.
+If you use an offline depot with VCF 9.1, refer to it by IP address, or by a name that does not end with .lab, .local, or .internal.  Set ```OfflineDepot.URL``` for a depot without a login, such as ```http://192.168.1.10:80```.  The web root must be the directory which contains ```PROD```.  If you download the files by hand, ```utils/Util_VcfOfflineDepot.py``` copies them to the correct directories of the depot, and lists the files which are missing.
 
 ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
