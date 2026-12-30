@@ -3324,6 +3324,10 @@
   - ```templates_sample.yml```: Added ESX 9.1.2.
   - ```playbooks/Include_Tasks_GetVcfBinaries.yml```: New file which asks the VCF Installer for the binaries of the selected VCF release.
   - ```config_sample.yml```: Replaced the fixed bundle IDs in ```Nested_VCFInstaller.BinaryManagement``` with ```ReleaseVersion``` and ```Exclude```.
+  - ```config_sample.yml``` and ```templates/Pod_Config.j2```: Added ```Deploy.Setting.VCFDeploymentModel``` to deploy a VCF management domain as ```Simple``` or ```HA```.
+  - ```config_sample.yml```: Added the names and addresses of the VCF 9.1 services and of the additional HA nodes.  This uses .30 to .49, .61 to .69, and .75 to .77 on the Management network.
+  - ```templates/VCF_v9.0.0.0.j2```: Added the additional nodes for the ```HA``` deployment model.
+  - ```playbooks/ValidateConfiguration.yml```: Added checks for the VCF deployment model and the number of management hosts.
   - Be sure to update your:
     - ```config.yml```
     - ```software.yml```
