@@ -1677,6 +1677,15 @@ Software:
           Version: "31.2"
           Password: "PASSWORD_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
           FileExt: ova
+        "32.1.1":
+          Name: NSX Advanced Load Balancer
+          File: controller-32.1.1-9129.ova
+          Location:
+            Local: "{{ RootDirectory }}/VMware/ALB/v32.1.1"
+            URL:
+          Version: "32.1"
+          Password: "PASSWORD_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
+          FileExt: ova
         "32.1.2":
           Name: NSX Advanced Load Balancer
           File: controller-32.1.2-9077.ova
@@ -1912,9 +1921,25 @@ Software:
             URL:
           Version: "5.0.0"
           FileExt: ova
+        "5.1.0":
+          Name: SSPI
+          File: VMware-Security-Services-Platform-Installer-5.1.0.0.0.25048619.ova
+          Location:
+            Local: "{{ RootDirectory }}/VMware/SSPI/v5.1.0"
+            URL:
+          Version: "5.1.0"
+          FileExt: ova
+        "5.2.0":
+          Name: SSPI
+          File: Security-Services-Platform-Installer-for-vDefend-and-Avi-5.2.0.0.0.25669671.ova
+          Location:
+            Local: "{{ RootDirectory }}/VMware/SSPI/v5.2.0"
+            URL:
+          Version: "5.2.0"
+          FileExt: ova
         "5.2.1":
           Name: SSPI
-          File: VMware-Security-Services-Platform-Installer-5.2.1.0.0.25947819.ova   # Name derived from the build number. Check it against your download.
+          File: Security-Services-Platform-Installer-for-vDefend-and-Avi-5.2.1.0.0.25947819.ova   # Name derived from the build number. Check it against your download.
           Location:
             Local: "{{ RootDirectory }}/VMware/SSPI/v5.2.1"
             URL:
