@@ -272,7 +272,7 @@
         schema: vsphere
       register: vm_facts
       until: vm_facts.instance.guest.hostName is search(Nested_DNSServer.FQDN)
-      retries: 30
+      retries: 90          # The installer also downloads security updates, which can take well over 30 minutes
       delay: 60
       when:
         - ubuntu_status is failed
