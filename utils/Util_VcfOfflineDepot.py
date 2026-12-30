@@ -201,46 +201,69 @@ def main():
         sys.exit("The catalog of the depot has no installation files for VCF {}.  The metadata may be too old.".format(args.release))
 
     downloads = find_downloads(args.downloads) if args.downloads else {}
-    problems = 0
+    present = find_downloads(os.path.join(args.depot, "PROD")) if args.depot else {}
+    missing, wrong, waiting = [], [], []
     for path in METADATA:
         if depot.size(path) is None:
-            print("MISSING      {}".format(path))
-            problems += 1
-    if all(depot.size(path) is None for path in COMPATIBILITY):
-        print("MISSING      {}".format(COMPATIBILITY[0]))
-        problems += 1
-    if without and not args.all:
+            missing.append(path)
+        else:
+            print("OK           {}".format(path))
+    compatibility = next((path for path in COMPATIBILITY if depot.size(path) is not None), None)
+    if compatibility:
+        print("OK           {}".format(compatibility))
+    else:
+        missing.append(COMPATIBILITY[0])
+    for path in missing:
+        print("MISSING      {}".format(path))
+    if args.all:
+        without = []
+    if without:
         print("NOT LISTED   The catalog has no installation files for: {}".format(", ".join(without)))
-        problems += len(without)
+
     for _, path, expected in files:
+        name = os.path.basename(path)
         actual = depot.size(path)
         if matches(actual, expected):
             print("OK           {}".format(path))
             continue
-        source = next((name for name in downloads.get(os.path.basename(path), []) if matches(os.path.getsize(name), expected)), None)
+        source = next((item for item in downloads.get(name, []) if matches(os.path.getsize(item), expected)), None)
         if source and args.copy:
             target = os.path.join(args.depot, path)
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copyfile(source, target + ".part")
             os.replace(target + ".part", target)
             print("COPIED       {}".format(path))
-            continue
-        problems += 1
-        if source:
+        elif source:
             print("WOULD COPY   {}  (from {})".format(path, source))
-        elif actual is None:
-            print("MISSING      {}".format(path))
+            waiting.append(path)
+        elif actual is not None:
+            print("WRONG SIZE   {}".format(path))
+            wrong.append("{}  ({} bytes instead of {})".format(path, actual, expected))
         else:
-            print("WRONG SIZE   {}  ({} bytes instead of {})".format(path, actual, expected))
-        if not source and os.path.basename(path) in downloads:
-            print("             The downloaded file has the wrong size: {}".format(downloads[os.path.basename(path)][0]))
+            print("MISSING      {}".format(path))
+            note = ""
+            if name in downloads:
+                note = "  (the downloaded file has the wrong size: {})".format(downloads[name][0])
+            elif name in present:
+                note = "  (it is in the wrong directory: {})".format(present[name][0])
+            missing.append(path + note)
 
     names = sorted({component for component, _, _ in files})
     total = sum(int(size or 0) for _, _, size in files) / 1024 ** 3
     print("\nVCF {} needs {} files ({:.1f} GiB) of these components: {}".format(
         args.release, len(files), total, ", ".join(names)))
-    print("The depot is complete." if not problems else "{} items are not in place.".format(problems))
-    return 1 if problems else 0
+    for title, paths in (("Missing", missing), ("Wrong size, download again", wrong),
+                         ("Downloaded, but not copied yet (use --copy)", waiting),
+                         ("Components without installation files in the catalog", without)):
+        if paths:
+            print("\n{} ({}):".format(title, len(paths)))
+            for path in paths:
+                print("  {}".format(path))
+    if missing or wrong or waiting or without:
+        print("\nThe depot is NOT complete.")
+        return 1
+    print("\nThe depot is complete.  All files are present and have the correct size.")
+    return 0
 
 
 if __name__ == "__main__":
