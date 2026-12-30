@@ -185,7 +185,7 @@
 
     - name: Create custom Ubuntu ISO
       ansible.builtin.command: "xorriso -as mkisofs -r \
-                                -V 'Ubuntu 22.04 LTS AUTO (EFIBIOS)' \
+                                -V 'Ubuntu {{ Deploy.Software.DNSServer.Version }} LTS AUTO (EFIBIOS)' \
                                 -o {{ Target.TempFolder }}/{{ Deploy.Software.DNSServer.File }} \
                                 --grub2-mbr {{ Target.TempFolder }}/isos/BOOT/1-Boot-NoEmul.img  \
                                 -partition_offset 16 \
