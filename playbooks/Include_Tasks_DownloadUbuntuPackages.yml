@@ -1,0 +1,116 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_DownloadUbuntuPackages.yml
+##
+##    Purpose: Downloads the packages that are not part of the Ubuntu Server ISO, and adds them to the custom ISO, so that
+##             the installation of the DNS server does not need internet access.  The packages are kept in the software
+##             repository, and are only downloaded again when the ISO file or the list of packages changes, or when
+##             Deploy.Software.Options.UseLocalInstaller is set to false.
+##
+##             This uses the apt-get command of the Ansible controller with its own configuration and folders.  It does not
+##             install anything on the controller, and does not need root privileges.
+##
+##  Variables: var_ubuntuconfiguration.Configuration.LocalPackages - See the runbook template
+##             UbuntuISOFolder       - Folder that the Ubuntu ISO was extracted to
+##             UbuntuPackageFolder   - Folder in the software repository where the packages are kept
+##             UbuntuAptFolder       - Temporary folder used by apt-get
+##
+---
+- name: Determine which Ubuntu packages are needed
+  ansible.builtin.set_fact:
+    UbuntuPackageNames: "{{ var_ubuntuconfiguration.Configuration.Packages | map(attribute='Name') | list }}"
+
+- name: Determine the identifier of the Ubuntu package set
+  ansible.builtin.set_fact:
+    UbuntuPackageStamp: "{{ (Deploy.Software.DNSServer.File + ' ' + UbuntuPackageNames | sort | join(' ') + ' ' + var_ubuntuconfiguration.Configuration.LocalPackages.Sources | join(' ') | replace(Target.TempFolder, '')) | hash('sha1') }}.complete"
+
+- name: Check if the Ubuntu packages exist locally in the software repository
+  ansible.builtin.stat:
+    path: "{{ UbuntuPackageFolder }}/{{ UbuntuPackageStamp }}"
+  register: UbuntuPackageCheck
+
+- name: Download the Ubuntu packages
+  when: (not UbuntuPackageCheck.stat.exists) or (not Deploy.Software.Options.UseLocalInstaller)
+  block:
+    - name: Delete old Ubuntu package folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ UbuntuAptFolder }}"
+        - "{{ UbuntuPackageFolder }}"
+
+    - name: Create Ubuntu package folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ UbuntuPackageFolder }}"
+        - "{{ UbuntuAptFolder }}/etc/preferences.d"
+        - "{{ UbuntuAptFolder }}/lists/partial"
+        - "{{ UbuntuAptFolder }}/archives/partial"
+
+    - name: Extract the list of packages that are part of the Ubuntu ISO
+      ansible.builtin.command: "7z -y x {{ UbuntuISOFolder }}/{{ var_ubuntuconfiguration.Configuration.LocalPackages.Image }} var/lib/dpkg/status -o{{ UbuntuAptFolder }}/image"
+      changed_when: false
+
+    - name: Create apt configuration files
+      ansible.builtin.template:
+        src: "{{ item.Source }}"
+        dest: "{{ item.Destination }}"
+        mode: "0644"
+      loop:
+        - Source: "{{ Target.TemplateFolder }}/Ubuntu_LocalPackages_apt.conf.j2"
+          Destination: "{{ UbuntuAptFolder }}/etc/apt.conf"
+        - Source: "{{ Target.TemplateFolder }}/Ubuntu_LocalPackages_sources.list.j2"
+          Destination: "{{ UbuntuAptFolder }}/etc/sources.list"
+        - Source: "{{ Target.TemplateFolder }}/Webmin_developers-key.asc"
+          Destination: "{{ UbuntuAptFolder }}/etc/webmin-developers.asc"
+
+    - name: Download the Ubuntu package lists
+      ansible.builtin.command: "apt-get update"
+      environment:
+        APT_CONFIG: "{{ UbuntuAptFolder }}/etc/apt.conf"
+      changed_when: false
+
+    - name: Download the Ubuntu packages that are not part of the ISO
+      ansible.builtin.command: "apt-get --yes --download-only install {{ UbuntuPackageNames | join(' ') }}"
+      environment:
+        APT_CONFIG: "{{ UbuntuAptFolder }}/etc/apt.conf"
+      changed_when: false
+
+    - name: Find the downloaded Ubuntu packages
+      ansible.builtin.find:
+        paths: "{{ UbuntuAptFolder }}/archives"
+        patterns: "*.deb"
+      register: UbuntuPackageDownload
+      failed_when: UbuntuPackageDownload.matched == 0
+
+    - name: Store the Ubuntu packages in the software repository
+      ansible.builtin.copy:
+        src: "{{ item.path }}"
+        dest: "{{ UbuntuPackageFolder }}/"
+        remote_src: true
+        mode: "0644"
+      loop: "{{ UbuntuPackageDownload.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    - name: Mark the Ubuntu packages in the software repository as complete
+      ansible.builtin.copy:
+        content: "{{ Deploy.Software.DNSServer.File }}\n{{ UbuntuPackageNames | join('\n') }}\n"
+        dest: "{{ UbuntuPackageFolder }}/{{ UbuntuPackageStamp }}"
+        mode: "0644"
+
+- name: Add the Ubuntu packages to the custom ISO
+  ansible.builtin.copy:
+    src: "{{ UbuntuPackageFolder }}/"
+    dest: "{{ Target.TempFolder }}/{{ Deploy.Software.DNSServer.Installer }}/{{ Common.DNS.Domain }}/packages/"
+    remote_src: true
+
+- name: Delete the temporary apt folder
+  ansible.builtin.file:
+    path: "{{ UbuntuAptFolder }}"
+    state: absent
