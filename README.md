@@ -31,6 +31,7 @@
   * [Symbolic Link to 'Latest' VyOS Installation ISO Download](#symbolic-link-to-latest-vyos-installation-iso-download-v8)
   * [SDDC Manager Appliance Deployment](#sddc-manager-appliance-deployment-v8)
   * [Cloud Builder Appliance Deployment](#cloud-builder-appliance-deployment-v8)
+  * [VCF 9 Deployment](#vcf-9-deployment-v9)
   * [DNS Record Creation](#dns-record-creation-v8)
 * [Known Items](#known-items)
 * [Issues With Various Software Versions](#issues-with-various-software-versions)
@@ -514,6 +515,18 @@ SDDC.Lab now allows you to deploy an SDDC manager appliance along with a pod.  T
 
 ### Cloud Builder Appliance Deployment (v8)
 SDDC.Lab now allows you to deploy a Cloud Builder appliance along with a pod.  This can be used to create greenfield VCF instances.
+
+### VCF 9 Deployment (v9)
+SDDC.Lab can deploy a VCF 9 management domain inside a Pod.  To do so, change these settings in your ```config.yml``` before you create the Pod configuration:
+
+| Setting | Value |
+|---------|-------|
+| ```Deploy.Setting.DeployVCF``` | ```true``` |
+| ```Deploy.Product.VCFInstaller.Deploy``` | ```true``` |
+| ```Deploy.Software.ESXi.Version``` | ```'9.00'``` |
+| ```Nested_VCFInstaller.DepotSettings``` | Enable either ```OnlineDepot``` or ```OfflineDepot```, but not both |
+
+If you use the online depot, also enter your Broadcom download token in ```software.yml```.  ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
 ### DNS Record Creation (v8)
 SDDC.Lab now allows users to automate the creation of additional DNS A, AAAA, and PTR records as part of a pod deployment.  A new ```DNS_Records``` section was added to the ```config_sample.yml``` file to support this feature.  Both IPv4 and IPv6 are supported.  If multiple IP addresses are listed in the ```Addresses``` list, then the first IPv4 and IPv6 address listed is used to create the IPv4 'A' and IPv6 'AAAA' DNS records, respectively.  DNS 'PTR' records are created for all IP addresses.  When SDDC.Lab pods are removed using the ```Undeploy.yml``` playbook, all DNS records are cleaned up.
