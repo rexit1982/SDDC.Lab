@@ -1786,7 +1786,7 @@
         record: "{{ item.value.Component.Cluster.Address.IPv6.Address | ansible.utils.ipaddr('revdns') }}"
         value: "{{ item.value.Component.Cluster.VMName }}.{{ Common.DNS.Domain }}."
         state: "{{ LOCAL_RecordState }}"
-      loop: "{{ Nested_VCFInstaller.Cluster.Product | dict2items }}"
+      loop: "{{ Nested_VCFInstaller.Deploy.Product | dict2items }}"
       when:
         - Deploy.Setting.UseDNS
         - Deploy.Setting.IPv6

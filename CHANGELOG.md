@@ -3305,3 +3305,18 @@
   - Expanded the VCF IP address range for vMotion and vSAN from 4 to 8 IP addresses in order to accomodate up to 8 ESX hosts
   - Be sure to update your:
     - ```config.yml```
+
+## Dev-v9.0.0 30-DECEMBER-2026
+
+### Added by Aaron
+  - ```config_sample.yml```: ```DeployVCF``` now defaults to ```false```, because the sample selects ESXi 8 and does not deploy the VCF Installer.
+  - ```config_sample.yml```: Corrected the VCF Installer address used when ```UseDNS``` is ```false```.
+  - ```playbooks/ValidateConfiguration.yml```: Added checks for VCF deployments: VCF Installer enabled, ESX 9 or later, and exactly one depot configured.
+  - ```playbooks/ConfigureVcfInstaller.yml```: The playbook now also waits for an offline depot to connect.
+  - ```playbooks/DeployVcfFleet.yml```: The playbook now also waits for binaries from an offline depot, stops if a download fails, and logs in again during long waits.
+  - ```playbooks/UpdateDNS.yml``` and ```playbooks/CleanupDNS.yml```: Corrected the variable used for the IPv6 PTR records of VCF clusters.
+  - ```templates_sample.yml```: vCenter 9.00 now uses the vCenter template when the target is a vCenter Server.
+  - ```README.md```: Added the settings needed for a VCF 9 deployment.
+  - Be sure to update your:
+    - ```config.yml```
+    - ```templates.yml```

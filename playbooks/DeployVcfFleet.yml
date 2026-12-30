@@ -97,6 +97,16 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
 
+    - name: Wait until all the VCF binaries are downloaded
+      ansible.builtin.include_tasks: Include_Tasks_WaitForVcfBinary.yml
+      loop: "{{ Nested_VCFInstaller.BinaryManagement.VCF.Binaries }}"
+      loop_control:
+        loop_var: Binary
+        label: "{{ Binary.Type }}"
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - Binary.Download | default(true)
+
     - name: Obtain API tokens from the VCF Installer API
       ansible.builtin.uri:
         url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/tokens
@@ -114,31 +124,6 @@
       register: vcfinst_token
       when:
         - Deploy.Product.VCFInstaller.Deploy
-
-    - name: Wait until all the VCF binaries are downloaded
-      ansible.builtin.uri:
-        url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/bundles/download-status?bundleId={{ item.ID }}
-        validate_certs: false
-        timeout: 15
-        method: GET
-        headers:
-          Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
-        body_format: json
-        return_content: true
-        status_code: 200
-      register: download_status_result
-      until: download_status_result.json.elements is defined and
-             download_status_result.json.elements | length > 0 and
-             download_status_result.json.elements[0].downloadStatus == 'SUCCESS'
-      retries: 120
-      delay: 60
-      loop: "{{ Nested_VCFInstaller.BinaryManagement.VCF.Binaries }}"
-      loop_control:
-        label: "{{ item.ID }}"
-      when:
-        - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
-        - item.Download | default(true)
 
     - name: Check if a VCF Fleet is already (being) deployed
       ansible.builtin.uri:
