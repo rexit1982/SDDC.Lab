@@ -34,15 +34,14 @@
 ## Create Nested vCenter Top-Level VM Folder for Workload VMs
 ##
     - name: Create Top-Level VM Folder for Workload VM '{{ item.VMName }}'
-      community.vmware.vcenter_folder:
+      vmware.vmware.folder:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
         datacenter: "{{ Nested_vCenter.DataCenter }}"
         folder_type: vm
-        parent_folder: ""
-        folder_name: "{{ item.VMFolder }}"
+        relative_path: "{{ item.VMFolder }}"
         state: present
       register: result
       when:
@@ -73,19 +72,19 @@
 ## Deploy VM/OVF Template from Content Library
 ##
     - name: Deploy VM Template from Content Library for Workload VM '{{ item.VMName }}'
-      community.vmware.vmware_content_deploy_template:
+      vmware.vmware.deploy_content_library_template:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        library: "{{ item.ContentLibrary }}"
-        template: "{{ item.Template.Name }}"
+        library_name: "{{ item.ContentLibrary }}"
+        library_item_name: "{{ item.Template.Name }}"
         datacenter: "{{ item.DataCenter }}"
         cluster: "{{ item.Cluster }}"
-        folder: "{{ item.VMFolder | default(omit) }}"
+        vm_folder: "{{ item.VMFolder | default(omit) }}"
         datastore: "{{ Nested_Cluster[ item.Cluster ].vsanDatastore }}"
-        name: "{{ item.VMName }}"
-        state: present                                                                  # Provision VM, but do NOT power it on.  We power it on after connecting it to the network.
+        vm_name: "{{ item.VMName }}"
+        power_on_after_deploy: false                                                    # Provision VM, but do NOT power it on.  We power it on after connecting it to the network.
       register: result
       ignore_errors: yes                                                                # Do not stop if there be an error
       when:
@@ -114,18 +113,18 @@
         - Nested_vCenter.ContentLibrary.WorkloadVMs.Enable == true
 
     - name: Deploy OVF Template from Content Library for Workload VM '{{ item.VMName }}'
-      community.vmware.vmware_content_deploy_ovf_template:
+      vmware.vmware.deploy_content_library_ovf:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        library: "{{ item.ContentLibrary }}"
-        template: "{{ item.Template.Name }}"
+        library_name: "{{ item.ContentLibrary }}"
+        library_item_name: "{{ item.Template.Name }}"
         datacenter: "{{ item.DataCenter }}"
         cluster: "{{ item.Cluster }}"
-        folder: "{{ item.VMFolder | default(omit) }}"
+        vm_folder: "{{ item.VMFolder | default(omit) }}"
         datastore: "{{ Nested_Cluster[ item.Cluster ].vsanDatastore }}"
-        name: "{{ item.VMName }}"
+        vm_name: "{{ item.VMName }}"
         storage_provisioning: "{{ item.Config.Guest.DiskProvisioning }}"
       register: result
       ignore_errors: yes                                                                # Do not stop if there be an error
@@ -281,7 +280,7 @@
 ## Power-On Workload VM
 ##
     - name: Power-On Workload VM '{{ item.VMName }}'
-      community.vmware.vmware_guest_powerstate:
+      vmware.vmware.vm_powerstate:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"

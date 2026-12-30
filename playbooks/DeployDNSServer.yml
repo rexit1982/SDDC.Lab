@@ -121,7 +121,7 @@
           =================================================================================================
       when:
         - DEBUG.DisplayVariables
-        - var_ubuntuconfiguration is defined:
+        - var_ubuntuconfiguration is defined
         - ubuntu_status is failed
         - Deploy.Product.DNSServer.Deploy
 

@@ -14,7 +14,7 @@
 - hosts: localhost
   gather_facts: false
   vars:
-    - Template: vyos_router.j2
+    Template: vyos_router.j2
   tasks:
     - name: Generating Pod Router Configuration from {{ Template }} Template
       ansible.builtin.template: 

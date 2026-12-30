@@ -277,7 +277,7 @@
         status_code: 200
       when:
         - Deploy.Product.vRLI.Deploy
-        - Nested_vRLI.Question.CEIP.Answer
+        - Nested_vRLI.Question.CEIP.Answer | bool
         - vrli_check.status != 200
 
     - name: Apply Memory Reservation and Share Settings

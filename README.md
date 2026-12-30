@@ -64,7 +64,7 @@ Additional products and solutions can be enabled for automated deployment and co
 The following are the requirements for successful Pod deployments:
 
 * A physical ESXi host running version 6.7 or higher.
-* A virtual machine with a modern version of Ubuntu (used as the Ansible controller)
+* A virtual machine with Ubuntu 24.04 or later (used as the Ansible controller). Ansible 14 requires Python 3.12 or later.
 * The default deployment settings require DNS name resolution. You can leverage an existing DNS server, but it must be configured with the required forward and reverse zones and support dynamic updates.
 * Access to VMware product installation media.
 * For deploying NSX-T you will need an NSX-T license (Check out [VMUG Advantage](https://www.vmug.com/membership/vmug-advantage-membership) or the [NSX-T Product Evaluation Center](https://my.vmware.com/web/vmware/evalcenter?p=nsx-t-eval)).

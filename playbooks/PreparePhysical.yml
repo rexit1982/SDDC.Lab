@@ -331,16 +331,16 @@
         vlan_id: "{{ Target.PortGroup.Management.VLAN }}"
         vlan_trunk: false
         state: present
-        mac_learning:
-          enabled: true
-          allow_unicast_flooding: true
-          limit: 4096
-          limit_policy: drop
         network_policy:
           inherited: false
           promiscuous: false
           forged_transmits: true
           mac_changes: false
+          mac_learning:
+            enabled: true
+            allow_unicast_flooding: true
+            limit: 4096
+            limit_policy: drop
       when: Target.Deployment == "vCenter"
 
     - name: Create a Trunk Distributed Port-Group in vCenter
@@ -355,16 +355,16 @@
         vlan_id: "{{ Target.PortGroup.Trunk.VLAN }}"
         vlan_trunk: true
         state: present
-        mac_learning:
-          enabled: true
-          allow_unicast_flooding: true
-          limit: 4096
-          limit_policy: drop
         network_policy:
           inherited: false
           promiscuous: false
           forged_transmits: true
           mac_changes: false
+          mac_learning:
+            enabled: true
+            allow_unicast_flooding: true
+            limit: 4096
+            limit_policy: drop
       when: Target.Deployment == "vCenter"
 
 
@@ -376,68 +376,34 @@
 ##
 
 
-    - name: Create Parent VM Folder
-      community.vmware.vcenter_folder:
+    - name: Create VM Folder, including any missing parent folders
+      vmware.vmware.folder:
         hostname: "{{ Target.FQDN }}"
         username: "{{ Target.User }}"
         password: "{{ Target.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
         datacenter: "{{ Target.DataCenter }}"
         folder_type: vm
-        parent_folder: ""
-        folder_name: "{{ Target.VMFolder | regex_replace('^(.*)/.*$', '\\1') }}"                     # Extract parent folder from VMFolder full path
+        relative_path: "{{ Target.VMFolder }}"
         state: present
-      register: vm_parent_folder_creation_result
+      register: vm_folder_creation_result
       when: Target.Deployment == "vCenter"
 
-    - name: DEBUG -- Display vm_parent_folder_creation_result
+    - name: DEBUG -- Display vm_folder_creation_result
       ansible.builtin.pause:
         seconds: "{{ DEBUG.DisplayDelayInSeconds }}"
         prompt: |
           =================================================================================================
 
-          Variable: vm_parent_folder_creation_result
-          ==========================================
-          {{ vm_parent_folder_creation_result | to_nice_yaml }}
+          Variable: vm_folder_creation_result
+          ===================================
+          {{ vm_folder_creation_result | to_nice_yaml }}
 
           =================================================================================================
       when:
         - DEBUG.DisplayVariables
         - Target.Deployment == "vCenter"
-        - vm_parent_folder_creation_result is defined
-
-    - name: Create Child VM Folder
-      community.vmware.vcenter_folder:
-        hostname: "{{ Target.FQDN }}"
-        username: "{{ Target.User }}"
-        password: "{{ Target.Password }}"
-        validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        datacenter: "{{ Target.DataCenter }}"
-        folder_type: vm
-        parent_folder: "{{ Target.VMFolder | regex_replace('^(.*)/.*$', '\\1') }}"       # Extract parent folder from VMFolder full path
-        folder_name: "{{ Target.VMFolder | regex_replace('^.*/(.*)$', '\\1') }}"       # Extract remaining folder name
-        state: present
-      register: vm_child_folder_creation_result
-      when:
-        - Target.Deployment == "vCenter"
-        - vm_parent_folder_creation_result is defined
-        - not vm_parent_folder_creation_result.failed
-
-    - name: DEBUG -- Display vm_child_folder_creation_result
-      ansible.builtin.pause:
-        seconds: "{{ DEBUG.DisplayDelayInSeconds }}"
-        prompt: |
-          =================================================================================================
-
-          Variable: vm_child_folder_creation_result
-          ==========================================
-          {{ vm_child_folder_creation_result | to_nice_yaml }}
-
-          =================================================================================================
-      when:
-        - DEBUG.DisplayVariables
-        - Target.Deployment == "vCenter"
-        - vm_child_folder_creation_result is defined
+        - vm_folder_creation_result is defined
 
 ##
 ###############################################################################################################

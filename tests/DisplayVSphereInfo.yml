@@ -2,7 +2,7 @@
 - hosts: localhost
   tasks:
     - name: Get vSphere Facts
-      community.vmware.vmware_host_facts:
+      vmware.vmware.esxi_info:
         hostname: "{{ Target.FQDN }}"
         username: "{{ Target.User }}"
         password: "{{ Target.Password }}"

@@ -1,8 +1,7 @@
-ansible==10.7.0
+ansible==14.7.0
 pyvim
 pyvmomi
-vmware-vcenter
-vmware-vapi-common-client
+vcf-sdk
 pyopenssl
 netaddr
 jmespath
@@ -10,6 +9,6 @@ dnspython
 # Do not replace paramiko with ansible-pylibssh, as pushing config to VyoS router times out when ansible-pylibssh is used.
 paramiko
 setuptools
+six
 testresources
 cryptography
-git+https://github.com/vmware/vsphere-automation-sdk-python.git

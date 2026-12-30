@@ -328,14 +328,14 @@
         - Deploy.Product.NSXT.Edge.Deploy
 
     - name: Create VM Folder for Service Engines
-      community.vmware.vcenter_folder:
+      vmware.vmware.folder:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
         datacenter: "{{ Nested_vCenter.DataCenter }}"
         folder_type: vm
-        folder_name: "{{ Nested_ALB.Infrastructure.CloudResource.ServiceEngineGroup.Cloud.NSXT.AdvancedSetting.ServiceEngineFolder }}"
+        relative_path: "{{ Nested_ALB.Infrastructure.CloudResource.ServiceEngineGroup.Cloud.NSXT.AdvancedSetting.ServiceEngineFolder }}"
         state: present
       when:
         - Deploy.Product.ALB.Deploy
@@ -376,7 +376,7 @@
         - Deploy.Product.NSXT.Edge.Deploy
 
     - name: Get information on configured vSphere Cluster via ALB API
-      community.vmware.vmware_cluster_info:
+      vmware.vmware.cluster_info:
         hostname: "{{ Nested_vCenter.FQDN | lower }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
@@ -391,9 +391,7 @@
 
     - name: Save MoRefID of the vSphere Cluster for later use
       ansible.builtin.set_fact:
-        vsphere_cluster_moref: "{{ vsphere_cluster | community.general.json_query(query) }}"
-      vars:
-        query: "clusters.{{ Nested_ALB.Infrastructure.CloudResource.ServiceEngineGroup.Cloud.NSXT.AdvancedSetting.Cluster }}.moid"
+        vsphere_cluster_moref: "{{ vsphere_cluster.clusters[Nested_ALB.Infrastructure.CloudResource.ServiceEngineGroup.Cloud.NSXT.AdvancedSetting.Cluster].moid }}"
       when:
         - Deploy.Product.ALB.Deploy
         - Nested_ALB.Infrastructure.Cloud.NSXT.Configure

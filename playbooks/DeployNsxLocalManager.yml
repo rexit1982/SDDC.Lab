@@ -339,8 +339,7 @@
       register: result
       when:
         - Deploy.Product.NSXT.LocalManager.Deploy
-        - Nested_NSXT.Question.CEIP.Answer
-
+        - Nested_NSXT.Question.CEIP.Answer | bool
     - name: Answer NSX-T Local Manager Customer Experience Improvement Program (CEIP) Agreement
       ansible.builtin.uri:
         url: https://{{ Nested_NSXT.Component.LocalManager_VIP.FQDN }}/api/v1/telemetry/config
@@ -361,8 +360,7 @@
         status_code: 200
       when:
         - Deploy.Product.NSXT.LocalManager.Deploy
-        - Nested_NSXT.Question.CEIP.Answer
-
+        - Nested_NSXT.Question.CEIP.Answer | bool
     - name: GET Current Revision Number for CEIP Agreement
       ansible.builtin.uri:
         url: https://{{ Nested_NSXT.Component.LocalManager_VIP.FQDN }}/api/v1/telemetry/agreement
@@ -378,8 +376,7 @@
       register: result
       when:
         - Deploy.Product.NSXT.LocalManager.Deploy
-        - Nested_NSXT.Question.CEIP.Answer
-
+        - Nested_NSXT.Question.CEIP.Answer | bool
     - name: Configure the NSX-T Local Manager Customer Experience Improvement Program (CEIP) to not display again
       ansible.builtin.uri:
         url: https://{{ Nested_NSXT.Component.LocalManager_VIP.FQDN }}/api/v1/telemetry/agreement
@@ -402,4 +399,4 @@
         status_code: 200
       when:
         - Deploy.Product.NSXT.LocalManager.Deploy
-        - Nested_NSXT.Question.CEIP.Answer
+        - Nested_NSXT.Question.CEIP.Answer | bool

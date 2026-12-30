@@ -53,7 +53,7 @@
         - DEBUG.DisplayVariables == true
 
     - name: Get vSphere Information for vSphere clusters
-      community.vmware.vmware_cluster_info:
+      vmware.vmware.cluster_info:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"

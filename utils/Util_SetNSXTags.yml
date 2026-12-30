@@ -14,9 +14,9 @@
 - hosts: localhost
   name: util_SetNSXTags.yml
   vars:
-    - DEBUG:
+    DEBUG:
         DisplayVMs: false                                                                   # Display VM information on screen during execution
-    - NSXT:
+    NSXT:
         LocalManager: Pod-100-NSXT-LM-1.SDDC.Lab
         User: admin
         Password: VMware1!VMware1!

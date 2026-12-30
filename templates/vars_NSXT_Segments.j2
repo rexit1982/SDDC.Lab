@@ -26,11 +26,6 @@
  #             DHCP Usable Address Range: Usable addresses in the highest subnet (see below) for both IPv4 and IPv6.
  #                            IPv4 Range: Highest Pod.BaseOverlay.IPv4.RangePrefix Subnet, converted into an IPv4 range.
  #                            IPv6 Range: Highest Pod.BaseOverlay.IPv6.RangePrefix Subnet, converted into an IPv6 range.
- #
- #    Important: This file uses the 'do' feature of Jinja.  In order for this to function, the following lines need to be included in the
- #               ansible.cfg file:
- #                                   [defaults]
- #                                   jinja2_extensions = jinja2.ext.do,jinja2.ext.i18n
  #}
 {# Define Global Variables using Jinja Namespace #}
 {% set ns = namespace() %}

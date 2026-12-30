@@ -10,7 +10,7 @@
 - hosts: localhost
   name: UpdateDNSVIP.yml
   vars:
-    - LOCAL_RecordState: "present"           # LOCAL_RecordState values are either "present" (Records will be added) or "absent" (Records will be deleted)
+    LOCAL_RecordState: "present"           # LOCAL_RecordState values are either "present" (Records will be added) or "absent" (Records will be deleted)
   tasks:
     - name: UpdateDNSVIP_Playbook
       ansible.builtin.debug:

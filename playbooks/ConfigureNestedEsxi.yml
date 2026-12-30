@@ -80,17 +80,32 @@
         - Nested_Cluster[item.value.Cluster]['DeployHosts']
 
     - name: Add nested ESXi host to vCenter
-      community.vmware.vmware_host:
+      vmware.vmware.esxi_host:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
-        datacenter_name: "{{ Nested_vCenter.DataCenter }}"
+        datacenter: "{{ Nested_vCenter.DataCenter }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        cluster_name: "{{ item.value.Cluster }}"
-        esxi_hostname: "{{ item.value.FQDN }}"
+        cluster: "{{ item.value.Cluster }}"
+        esxi_host_name: "{{ item.value.FQDN }}"
         esxi_username: "{{ item.value.User }}"
         esxi_password: "{{ item.value.Password }}"
+        force_add: true
         state: present
+      ignore_errors: true
+      loop: "{{ Nested_ESXi.Host | dict2items }}"
+      when:
+        - Nested_Cluster[item.value.Cluster]['DeployHosts']
+
+    - name: Reconnect nested ESXi host to vCenter, if it is disconnected
+      vmware.vmware.esxi_connection:
+        hostname: "{{ Nested_vCenter.FQDN }}"
+        username: "{{ Nested_vCenter.User }}"
+        password: "{{ Nested_vCenter.Password }}"
+        validate_certs: "{{ Common.PKI.ValidateCerts }}"
+        datacenter: "{{ Nested_vCenter.DataCenter }}"
+        esxi_host_name: "{{ item.value.FQDN }}"
+        state: connected
       ignore_errors: true
       loop: "{{ Nested_ESXi.Host | dict2items }}"
       when:

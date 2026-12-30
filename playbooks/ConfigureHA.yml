@@ -70,18 +70,23 @@
         - DEBUG.DisplayVariables
 
     - name: Enable HA on each Cluster, if applicable
-      community.vmware.vmware_cluster_ha:
+      vmware.vmware.cluster_ha:
         hostname: "{{ Nested_vCenter.FQDN | lower }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
-        datacenter_name: "{{ Nested_vCenter.DataCenter }}"
-        cluster_name: "{{ item.key }}"
+        datacenter: "{{ Nested_vCenter.DataCenter }}"
+        cluster: "{{ item.key }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
         enable: "{{ item.value.HA.Enable }}"
-        ha_host_monitoring: "{{ item.value.HA.Host_Monitoring }}"
-        ha_vm_monitoring: "{{ item.value.HA.VM_Monitoring }}"
-        apd_response: "{{ item.value.HA.APD_Response }}"
-        pdl_response: "{{ item.value.HA.PDL_Response }}"
+        admission_control_policy: disabled
+        host_failure_response:
+          restart_vms: "{{ item.value.HA.Host_Monitoring == 'enabled' }}"
+        vm_monitoring:
+          mode: "{{ item.value.HA.VM_Monitoring }}"
+        storage_apd_response:
+          mode: "{{ item.value.HA.APD_Response }}"
+        # The module calls the PDL setting 'restart', while the Pod configuration uses the vSphere name 'restartAggressive'
+        storage_pdl_response_mode: "{{ 'restart' if item.value.HA.PDL_Response == 'restartAggressive' else item.value.HA.PDL_Response }}"
         host_isolation_response: "{{ item.value.HA.Host_Isolation_Response }}"
       loop: "{{ Nested_Cluster | dict2items }}"
       when:

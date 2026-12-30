@@ -7,10 +7,10 @@
 - hosts: localhost
   name: DeployOVF.yml
   vars:
-    - OVF_FILE_PATH: /Software/TinyVM/v2.7.0
-    - OVF_FILE_NAME: TinyVM.ova
-    - VM_NAME: Pod-120-TinyVM
-    - NET_PORTGROUP: Pod-120-Mgmt
+    OVF_FILE_PATH: /Software/TinyVM/v2.7.0
+    OVF_FILE_NAME: TinyVM.ova
+    VM_NAME: Pod-120-TinyVM
+    NET_PORTGROUP: Pod-120-Mgmt
 
   tasks:
     - name: Deploy {{ OVF_FILE_NAME }}
