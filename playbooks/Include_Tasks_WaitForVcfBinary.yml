@@ -6,7 +6,7 @@
 ##    Purpose: Waits for one VCF binary to be downloaded by the VCF Installer.  The wait is split into rounds, and each
 ##             round logs in again, so that a long download does not outlive the API access token.
 ##
-##  Variables: Binary                - Item from Nested_VCFInstaller.BinaryManagement.VCF.Binaries
+##  Variables: Binary                - Item from VCFBinaries (see Include_Tasks_GetVcfBinaries.yml)
 ##             BinaryWaitRound       - Current round (set by this file when it includes itself)
 ##             BinaryWaitRounds      - Maximum number of rounds
 ##             BinaryWaitRetries     - Number of checks in each round
