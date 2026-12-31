@@ -3340,6 +3340,7 @@
     - ```playbooks/Include_Tasks_ValidateVcfSpec.yml```
     - ```playbooks/Include_Tasks_WaitForVcfFleet.yml```
     - ```playbooks/Include_Tasks_RetryVcfFleet.yml```
+  - VMware vSphere Foundation (VVF) can be deployed by setting ```Nested_VCFInstaller.Deploy.WorkflowType``` to ```VVF``` in ```config_sample.yml```.  (NOT YET TESTED with a VCF Installer)
   - Added ```IgnoreValidationErrors``` and ```RetryAttempts``` to ```Nested_VCFInstaller.Deploy``` in ```config_sample.yml```.
   - ```playbooks/ValidateConfiguration.yml```: Added a check for management hosts which are too small for VCF Automation 9.1.
   - Be sure to update your:
