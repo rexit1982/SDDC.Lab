@@ -1110,6 +1110,64 @@
         - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
 
 ##
+## Verify the VCF workflow type is valid
+##
+    - name: Verify VCF workflow type is valid
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: Nested_VCFInstaller.Deploy.WorkflowType must be VCF or VVF.
+
+            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.WorkflowType not in ['VCF', 'VVF']
+
+    - name: Set flag if issue found - Verify VCF workflow type is valid
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.WorkflowType not in ['VCF', 'VVF']
+
+##
+## Verify VCF Automation is not included in vSphere Foundation
+##
+    - name: Verify VCF Automation is not included in vSphere Foundation
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: VCF Automation is not part of vSphere Foundation (VVF).  Set IncludeVCFAutomation to false,
+                   or set WorkflowType to VCF.
+
+            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
+            Nested_VCFInstaller.Deploy.IncludeVCFAutomation: {{ Nested_VCFInstaller.Deploy.IncludeVCFAutomation }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
+        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+
+    - name: Set flag if issue found - Verify VCF Automation is not included in vSphere Foundation
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
+        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+
+##
 ## Verify a VCF management host is large enough for VCF Automation (VCF 9.1 and later).  Its smallest node has 24 CPUs and 96 GB of memory.
 ##
     - name: Verify a VCF management host is large enough for VCF Automation
@@ -1130,6 +1188,7 @@
       when:
         - Deploy.Setting.DeployVCF
         - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.WorkflowType != 'VVF'
         - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
         - Deploy.Software.VCFInstaller.Version is version('9.1', '>=')
         - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy')
@@ -1141,6 +1200,7 @@
       when:
         - Deploy.Setting.DeployVCF
         - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.WorkflowType != 'VVF'
         - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
         - Deploy.Software.VCFInstaller.Version is version('9.1', '>=')
         - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy')

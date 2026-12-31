@@ -1010,7 +1010,7 @@ Nested_VCFInstaller:
     Exclude: []                                           # Names of components not to download (i.e. [VRA]).  A component used by the VCF deployment is required.
 
   Deploy:
-    WorkflowType: VCF
+    WorkflowType: VCF                                       # VCF (VMware Cloud Foundation) or VVF (VMware vSphere Foundation, which has no NSX, SDDC Manager, or VCF Automation)
     IncludeVCFAutomation: false                             # VCF Automation 9.1 requires a management host with at least 24 CPUs and 128 GB (131072) of memory.  See HardwareSettings of the Hosts below.
     IgnoreValidationErrors: false                           # Set to true to deploy even if the VCF Installer reports validation errors
     RetryAttempts: 2                                        # Number of times a failed VCF deployment is retried automatically

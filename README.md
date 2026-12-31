@@ -557,6 +557,16 @@ If you use an offline depot with VCF 9.1, refer to it by IP address, or by a nam
 | VCF Automation 9.1 (if included) | small, 5 addresses | medium, 5 addresses |
 | VCF 9.1 services runtime | small | small_ha |
 
+Set ```Nested_VCFInstaller.Deploy.WorkflowType``` to ```VVF``` to deploy VMware vSphere Foundation (VVF) instead of VCF.  It has the vCenter Server and VCF Operations, and with version 9.1 also the license server and the services runtime.  It does not have NSX, SDDC Manager, VCF Automation, the VCF Operations collector, the identity broker, or Salt.  Everything else is configured as for VCF, and the deployment models have this effect:
+
+| Component | ```Simple``` | ```HA``` |
+|-----------|--------|----|
+| Management hosts | 3 or more | 4 or more |
+| VCF Operations | 1 extra small node | 1 small node |
+| VVF 9.1 services runtime | small | small_ha |
+
+An offline depot which is complete for VCF is also complete for VVF.  To check a depot for VVF only, add ```--edition VVF``` to ```utils/Util_VcfOfflineDepot.py```.
+
 DNS records are created for the components of both deployment models, and for VCF 9.0 and VCF 9.1.
 
 VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory.  If you include it, set ```HardwareSettings``` of the management hosts to at least 24 CPUs and 131072 MB of memory.

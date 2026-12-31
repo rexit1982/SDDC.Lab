@@ -36,6 +36,7 @@
       "datastoreName": "{{ Nested_VCFInstaller.Deploy.Product.vSAN.Datastore }}"
     }
   },
+{% if Nested_VCFInstaller.Deploy.WorkflowType != 'VVF' %}
   "nsxtSpec": {
     "nsxtManagerSize": "medium",
     "nsxtManagers": [
@@ -73,13 +74,14 @@
     },
     "transportVlanId": {{ Nested_VCFInstaller.Deploy.Product.NSX.Component.TEP.VLAN }}
   },
+{% endif %}{# Nested_VCFInstaller.Deploy.WorkflowType #}
   "vcfOperationsSpec": {
     "nodes": [
       {
         "hostname": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Component.Appliance.FQDN }}",
         "rootUserPassword": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Credential.root.Password }}",
         "type": "master"
-      }{% if Deploy.Setting.VCFDeploymentModel == 'HA' %},
+      }{% if Deploy.Setting.VCFDeploymentModel == 'HA' and Nested_VCFInstaller.Deploy.WorkflowType != 'VVF' %},
       {
         "hostname": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperationsReplica.Component.Appliance.FQDN }}",
         "rootUserPassword": "{{ Nested_VCFInstaller.Deploy.Product.VCFOperations.Credential.root.Password }}",
@@ -111,15 +113,18 @@
   "sddcLcmSpec": {},
   "fleetDepotSpec": {},
   "telemetryAcceptorSpec": {},
+{% if Nested_VCFInstaller.Deploy.WorkflowType != 'VVF' %}
   "saltSpec": {},
   "saltRaasSpec": {},
   "vidbSpec": {
     "hostname": "{{ Nested_VCFInstaller.Deploy.Product.IdentityBroker.Component.Appliance.FQDN }}"
   },
+{% endif %}{# Nested_VCFInstaller.Deploy.WorkflowType #}
   "licenseServerSpec": {
     "hostname": "{{ Nested_VCFInstaller.Deploy.Product.LicenseServer.Component.Appliance.FQDN }}",
     "useExistingDeployment": false
   },
+{% if Nested_VCFInstaller.Deploy.WorkflowType != 'VVF' %}
   "vcfOperationsCollectorSpec": {
     "hostname": "{{ Nested_VCFInstaller.Deploy.Product.OperationsCollector.Component.Appliance.FQDN }}",
     "applianceSize": "small",
@@ -144,6 +149,7 @@
     "useExistingDeployment": false
   },
 {% endif %}{# Nested_VCFInstaller.Deploy.IncludeVCFAutomation #}
+{% endif %}{# Nested_VCFInstaller.Deploy.WorkflowType #}
   "hostSpecs": [
 {% for Host in Nested_VCFInstaller.Deploy.Product.Hosts if Host.VCFDomain == 'management' and Host.Deploy %}
     {
@@ -259,7 +265,7 @@
       ],
       "nsxTeamings": null,
       "lagSpecs": null
-    },
+    }{% if Nested_VCFInstaller.Deploy.WorkflowType != 'VVF' %},
     {
       "dvsName": "{{ Nested_VCFInstaller.Deploy.Product.vCenter.Cluster }}-vds02",
       "networks": null,
@@ -293,13 +299,15 @@
         }
       ],
       "lagSpecs": null
-    }
-  ],
+    }{% endif %}{# Nested_VCFInstaller.Deploy.WorkflowType #}
+
+  ]{% if Nested_VCFInstaller.Deploy.WorkflowType != 'VVF' %},
   "sddcManagerSpec": {
     "hostname": "{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}",
     "useExistingDeployment": false,
     "rootPassword": "{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Credential.root.Password }}",
     "sshPassword": "{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Credential.admin.Password }}",
     "localUserPassword": "{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Credential.vcf.Password }}"
-  }
+  }{% endif %}{# Nested_VCFInstaller.Deploy.WorkflowType #}
+
 }

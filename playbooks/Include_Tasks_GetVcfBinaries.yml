@@ -8,6 +8,7 @@
 ##
 ##  Variables: Nested_VCFInstaller.BinaryManagement.ReleaseVersion - VCF release to deploy (i.e. 9.1.2.0)
 ##             Nested_VCFInstaller.BinaryManagement.Exclude        - Names of components which should not be downloaded
+##             Nested_VCFInstaller.Deploy.WorkflowType              - VCF or VVF, which need different components
 ##             BinaryLookupRetries                                 - Number of checks while the list is still empty
 ##             BinaryLookupDelay                                   - Seconds between checks
 ##
@@ -37,7 +38,7 @@
 
 - name: "Get the list of binaries for VCF {{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}"
   ansible.builtin.uri:
-    url: "https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/releases/VCF/release-components\
+    url: "https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/releases/{{ 'VVF' if Nested_VCFInstaller.Deploy.WorkflowType == 'VVF' else 'VCF' }}/release-components\
           ?releaseVersion={{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}&imageType=INSTALL&automatedInstall=true"
     validate_certs: false
     timeout: 60
