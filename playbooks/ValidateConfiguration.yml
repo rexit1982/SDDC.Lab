@@ -1110,6 +1110,43 @@
         - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
 
 ##
+## Verify a VCF management host is large enough for VCF Automation (VCF 9.1 and later).  Its smallest node has 24 CPUs and 96 GB of memory.
+##
+    - name: Verify a VCF management host is large enough for VCF Automation
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory, which does not fit on any of the
+                   management hosts.  Set HardwareSettings of the management hosts to at least 24 CPUs and 131072 MB
+                   of memory, or set IncludeVCFAutomation to false.
+
+            {% for Host in Nested_VCFInstaller.Deploy.Product.Hosts if Host.VCFDomain == 'management' and Host.Deploy %}
+            {{ Host.VMName }}: {{ Host.HardwareSettings.CPU }} CPUs, {{ Host.HardwareSettings.Memory }} MB
+            {% endfor %}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+        - Deploy.Software.VCFInstaller.Version is version('9.1', '>=')
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy')
+           | selectattr('HardwareSettings.CPU', 'ge', 24) | selectattr('HardwareSettings.Memory', 'ge', 131072) | list | length) == 0
+
+    - name: Set flag if issue found - Verify a VCF management host is large enough for VCF Automation
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+        - Deploy.Software.VCFInstaller.Version is version('9.1', '>=')
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy')
+           | selectattr('HardwareSettings.CPU', 'ge', 24) | selectattr('HardwareSettings.Memory', 'ge', 131072) | list | length) == 0
+
+##
 ## Verify exactly one VCF Installer depot is configured
 ##
     - name: Verify exactly one VCF Installer depot is configured

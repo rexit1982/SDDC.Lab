@@ -75,57 +75,8 @@
       when:
         - DEBUG.DisplayVariables
 
-    - name: Start checking if the nested ESX hosts are available
-      ansible.builtin.uri:
-        url: https://{{ item.FQDN }}
-        validate_certs: false
-        timeout: 15
-      register: esx_check_result
-      until: esx_check_result.status == 200
-      retries: 20
-      delay: 60
-      loop: "{{ Nested_VCFInstaller.Deploy.Product.Hosts }}"
-      loop_control:
-        label: "{{ item.VMName }}"
-      when:
-        - Deploy.Product.VCFInstaller.Deploy
-        - item.Deploy
-
-    - name: Wait an additional 1 minutes
-      ansible.builtin.pause:
-        seconds: 60
-      when:
-        - Deploy.Product.VCFInstaller.Deploy
-
-    - name: Get the VCF binaries for the selected VCF release
-      ansible.builtin.include_tasks: Include_Tasks_GetVcfBinaries.yml
-      when:
-        - Deploy.Product.VCFInstaller.Deploy
-
-    - name: Wait until all the VCF binaries are downloaded
-      ansible.builtin.include_tasks: Include_Tasks_WaitForVcfBinary.yml
-      loop: "{{ VCFBinaries | default([]) }}"
-      loop_control:
-        loop_var: Binary
-        label: "{{ Binary.Type }}"
-      when:
-        - Deploy.Product.VCFInstaller.Deploy
-
-    - name: Obtain API tokens from the VCF Installer API
-      ansible.builtin.uri:
-        url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/tokens
-        validate_certs: false
-        timeout: 15
-        method: POST
-        body_format: json
-        body: |
-          {
-          "username": "{{ Nested_VCFInstaller.Credential.local.Name }}",
-          "password": "{{ Nested_VCFInstaller.Credential.local.Password }}"
-          }
-        return_content: true
-        status_code: 200
-      register: vcfinst_token
+    - name: Obtain an API token
+      ansible.builtin.include_tasks: Include_Tasks_GetVcfToken.yml
       when:
         - Deploy.Product.VCFInstaller.Deploy
 
@@ -133,7 +84,7 @@
       ansible.builtin.uri:
         url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs
         validate_certs: false
-        timeout: 15
+        timeout: 60
         method: GET
         headers:
           Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
@@ -144,25 +95,84 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
 
-    - name: Deploy a VCF Fleet
-      ansible.builtin.uri:
-        url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs
-        validate_certs: false
-        timeout: 15
-        method: POST
-        headers:
-          Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
-        body_format: json
-        body: "{{ lookup('template', local_sddcpayload) }}"
-        return_content: true
-        status_code: 202
+    # A deployment which is finished or running is used first, and then the last deployment which failed.  A deployment which
+    # was rolled back can not be continued.
+    - name: Select the existing VCF deployment
+      ansible.builtin.set_fact:
+        ExistingFleet: "{{ (local_active + local_failed) | first | default({}) }}"
+      vars:
+        local_fleets: "{{ (sddc_exist_result.json | default({}, true)).elements | default([], true) }}"
+        local_active: "{{ local_fleets | selectattr('status', 'in', ['IN_PROGRESS', 'COMPLETED_WITH_SUCCESS']) | list }}"
+        local_failed: "{{ local_fleets | selectattr('status', 'equalto', 'COMPLETED_WITH_FAILURE') | sort(attribute='creationTimestamp', reverse=true) | list }}"
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - sddc_exist_result.json.elements | selectattr('status', 'in', ['IN_PROGRESS', 'COMPLETED_WITH_SUCCESS']) | list | length == 0
+
+    - name: Prepare and start a new VCF deployment
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - ExistingFleet | length == 0
+      block:
+        - name: Start checking if the nested ESX hosts are available
+          ansible.builtin.uri:
+            url: https://{{ item.FQDN }}
+            validate_certs: false
+            timeout: 15
+          register: esx_check_result
+          until: esx_check_result.status == 200
+          retries: 20
+          delay: 60
+          loop: "{{ Nested_VCFInstaller.Deploy.Product.Hosts }}"
+          loop_control:
+            label: "{{ item.VMName }}"
+          when:
+            - item.Deploy
+
+        - name: Wait an additional 1 minutes
+          ansible.builtin.pause:
+            seconds: "{{ HostSettleDelay | default(60) }}"
+
+        - name: Get the VCF binaries for the selected VCF release
+          ansible.builtin.include_tasks: Include_Tasks_GetVcfBinaries.yml
+
+        - name: Wait until all the VCF binaries are downloaded
+          ansible.builtin.include_tasks: Include_Tasks_WaitForVcfBinary.yml
+          loop: "{{ VCFBinaries | default([]) }}"
+          loop_control:
+            loop_var: Binary
+            label: "{{ Binary.Type }}"
+
+        - name: Validate the deployment specification
+          ansible.builtin.include_tasks: Include_Tasks_ValidateVcfSpec.yml
+
+        - name: Obtain a new API token
+          ansible.builtin.include_tasks: Include_Tasks_GetVcfToken.yml
+
+        - name: Deploy a VCF Fleet
+          ansible.builtin.uri:
+            url: "https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs\
+                  {{ '?skipValidations=true' if Nested_VCFInstaller.Deploy.IgnoreValidationErrors | default(false) | bool else '' }}"
+            validate_certs: false
+            timeout: 120
+            method: POST
+            headers:
+              Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+            body_format: json
+            body: "{{ lookup('template', local_sddcpayload) }}"
+            return_content: true
+            status_code: 202
+          register: sddc_deploy_result
+
+    - name: Continue the VCF deployment which failed earlier
+      ansible.builtin.include_tasks: Include_Tasks_RetryVcfFleet.yml
+      vars:
+        FleetTaskID: "{{ ExistingFleet.id }}"
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - ExistingFleet.status | default('') == 'COMPLETED_WITH_FAILURE'
 
     - name: Display information
       ansible.builtin.pause:
-        seconds: 20
+        seconds: "{{ NoticeDelay | default(20) }}"
         prompt: |
           ====================================================================================================
           =============================================  NOTICE  =============================================
@@ -170,8 +180,31 @@
 
            Your VCF Fleet is now being deployed. This can take several hours depending on your environment.
 
-           Track deployment progress from the VCF Installer UI at: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}
+           This playbook follows the deployment until it is finished.  You can also track the progress from the
+           VCF Installer UI at: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}
+
+           If you stop this playbook, the deployment continues.  Run the playbook again to keep following it.
 
           ====================================================================================================
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - ExistingFleet.status | default('') != 'COMPLETED_WITH_SUCCESS'
+
+    - name: Set the ID of the VCF deployment, and the counters
+      ansible.builtin.set_fact:
+        FleetTaskID: "{{ ExistingFleet.id if ExistingFleet else sddc_deploy_result.json.id }}"
+        FleetRetries: "{{ Nested_VCFInstaller.Deploy.RetryAttempts | default(2) }}"
+        FleetRound: 1
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+
+    - name: Wait until the VCF Fleet is deployed
+      ansible.builtin.include_tasks: Include_Tasks_WaitForVcfFleet.yml
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+
+    - name: Display the result
+      ansible.builtin.debug:
+        msg: "The VCF Fleet is deployed."
       when:
         - Deploy.Product.VCFInstaller.Deploy

@@ -1,0 +1,154 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_ValidateVcfSpec.yml
+##
+##    Purpose: Lets the VCF Installer calculate the required resources, and validate the deployment specification.  Failed
+##             checks and warnings are displayed.  The playbook stops if the validation fails, unless
+##             Nested_VCFInstaller.Deploy.IgnoreValidationErrors is true.
+##
+##  Variables: local_sddcpayload - Template of the deployment specification
+##             ValidationRetries - Number of times to check if the validation is finished
+##             ValidationDelay   - Seconds between checks
+##
+---
+- name: Obtain an API token
+  ansible.builtin.include_tasks: Include_Tasks_GetVcfToken.yml
+
+##
+## Resource calculation.  This is only informational, because the validation also checks the resources.
+##
+- name: Start the calculation of the required resources
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs/resources-calculation
+    validate_certs: false
+    timeout: 120
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    body_format: json
+    body: "{{ lookup('template', local_sddcpayload) }}"
+    return_content: true
+    status_code: [200, 202]
+  register: vcfinst_capacity_start
+  failed_when: false
+
+- name: Wait for the calculation of the required resources
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs/resources-calculation/{{ vcfinst_capacity_start.json.id }}
+    validate_certs: false
+    timeout: 60
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: vcfinst_capacity
+  until: (vcfinst_capacity.json | default({}, true)).executionStatus | default('IN_PROGRESS') != 'IN_PROGRESS'
+  retries: 20
+  delay: "{{ ValidationDelay | default(30) }}"
+  ignore_errors: true
+  when:
+    - vcfinst_capacity_start.status | default(0) in [200, 202]
+    - (vcfinst_capacity_start.json | default({}, true)).id is defined
+
+- name: Display the required resources
+  ansible.builtin.debug:
+    msg: "{{ local_text.splitlines() }}"
+  vars:
+    local_text: |-
+      {% set Capacity = vcfinst_capacity.json | default({}, true) %}
+      {% if Capacity.requiredCapacity | default({}, true) %}
+      {%   for Title, Values in [('Required', Capacity.requiredCapacity), ('Available', Capacity.availableCapacity | default({}, true))] if Values %}
+      {{ Title }}: {{ Values.numberOfCores | default('?') }} CPU cores, {{ (Values.memory | default({}, true)).value | default('?') }} {{ (Values.memory | default({}, true)).unit | default('') }} memory, {{ (Values.storage | default({}, true)).value | default('?') }} {{ (Values.storage | default({}, true)).unit | default('') }} storage
+      {%   endfor %}
+      {%   for Item in Capacity.requiredCapacity.componentsVmRequirements | default([], true) %}
+        {{ Item.component | default('Unknown component') }}: {{ Item.cpuCores | default('?') }} CPU cores, {{ Item.memoryGb | default('?') }} GB memory, {{ Item.storageGb | default('?') }} GB storage
+      {%   endfor %}
+      {% else %}
+      The VCF Installer did not provide a calculation of the required resources.
+      {% endif %}
+
+##
+## Validation
+##
+- name: Start the validation of the deployment specification
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs/validations
+    validate_certs: false
+    timeout: 120
+    method: POST
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    body_format: json
+    body: "{{ lookup('template', local_sddcpayload) }}"
+    return_content: true
+    status_code: [200, 202]
+  register: vcfinst_validation_start
+  failed_when: false
+
+- name: Stop if the VCF Installer does not accept the deployment specification
+  ansible.builtin.fail:
+    msg: >-
+      The VCF Installer did not accept the deployment specification (status {{ vcfinst_validation_start.status | default('unknown') }}):
+      {{ vcfinst_validation_start.json | default(vcfinst_validation_start.msg | default('no details'), true) }}
+  when:
+    - vcfinst_validation_start.status | default(0) not in [200, 202] or (vcfinst_validation_start.json | default({}, true)).id is not defined
+
+- name: Wait until the validation of the deployment specification is finished
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/sddcs/validations/{{ vcfinst_validation_start.json.id }}
+    validate_certs: false
+    timeout: 60
+    method: GET
+    headers:
+      Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: vcfinst_validation
+  until: (vcfinst_validation.json | default({}, true)).executionStatus | default('IN_PROGRESS') not in ['IN_PROGRESS', 'CANCELLATION_IN_PROGRESS']
+  retries: "{{ ValidationRetries | default(90) }}"
+  delay: "{{ ValidationDelay | default(30) }}"
+  ignore_errors: true
+
+- name: Collect the failed checks
+  ansible.builtin.set_fact:
+    VCFValidationResult: "{{ (vcfinst_validation.json | default({}, true)).resultStatus | default('UNKNOWN', true) }}"
+    VCFValidationIssues: |-
+      {%- set Result = [] -%}
+      {%- macro Collect(Checks) -%}
+      {%-   for Check in Checks -%}
+      {%-     set Error = Check.errorResponse | default({}, true) -%}
+      {%-     set Nested = Check.nestedValidationChecks | default([], true) -%}
+      {%-     if Check.resultStatus | default('') == 'FAILED' and (Error or not Nested) -%}
+      {%-       set Messages = [Error.message | default('', true)]
+                              + (Error.nestedErrors | default([], true) | map(attribute='message', default='') | list)
+                              + (Error.causes | default([], true) | map(attribute='message', default='') | list) -%}
+      {%-       set _ = Result.append({'Severity': Check.severity | default('ERROR', true),
+                                       'Check': Check.description | default('Unknown check', true),
+                                       'Message': Messages | select | unique | join(' ') | default('No details', true),
+                                       'Remediation': Error.remediationMessage | default('', true)}) -%}
+      {%-     endif -%}
+      {%-     set _ = Collect(Nested) -%}
+      {%-   endfor -%}
+      {%- endmacro -%}
+      {%- set _ = Collect((vcfinst_validation.json | default({}, true)).validationChecks | default([], true)) -%}
+      {{ Result }}
+
+- name: Display the failed checks
+  ansible.builtin.debug:
+    msg: "{{ [item.Severity ~ ': ' ~ item.Check, item.Message, item.Remediation] | select | list }}"
+  loop: "{{ VCFValidationIssues }}"
+  loop_control:
+    label: "{{ item.Severity }}"
+
+- name: Stop if the validation failed
+  ansible.builtin.fail:
+    msg: >-
+      The validation of the deployment specification ended with status {{ VCFValidationResult }}.  Nothing was deployed.
+      Correct the issues listed above, and run the playbook again.  The details are in the VCF Installer UI at
+      https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}.  To deploy anyway, set
+      Nested_VCFInstaller.Deploy.IgnoreValidationErrors to true.
+  when:
+    - VCFValidationResult not in ['SUCCEEDED', 'WARNING']
+    - not Nested_VCFInstaller.Deploy.IgnoreValidationErrors | default(false) | bool

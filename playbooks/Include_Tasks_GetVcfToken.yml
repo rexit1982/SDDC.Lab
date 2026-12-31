@@ -1,0 +1,28 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_GetVcfToken.yml
+##
+##    Purpose: Logs in to the VCF Installer API.  An access token is valid for one hour.
+##
+##    Returns: vcfinst_token - API access token
+##
+---
+- name: Obtain API tokens from the VCF Installer API
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/tokens
+    validate_certs: false
+    timeout: 30
+    method: POST
+    body_format: json
+    body: |
+      {
+      "username": "{{ Nested_VCFInstaller.Credential.local.Name }}",
+      "password": "{{ Nested_VCFInstaller.Credential.local.Password }}"
+      }
+    return_content: true
+    status_code: 200
+  register: vcfinst_token
+  until: vcfinst_token.status | default(0) == 200
+  retries: "{{ TokenRetries | default(10) }}"
+  delay: "{{ TokenDelay | default(30) }}"
