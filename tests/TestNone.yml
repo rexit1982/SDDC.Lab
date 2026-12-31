@@ -6,7 +6,7 @@
 ---
 - hosts: localhost
   vars:
-    - Replication:
+    Replication:
 
   tasks:
     - name: Output Replication value

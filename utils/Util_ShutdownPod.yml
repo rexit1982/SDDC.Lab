@@ -92,26 +92,27 @@
       ignore_errors: true
 
     - name: Place nested ESXi hosts in Maintenance Mode
-      community.vmware.vmware_maintenancemode:
+      vmware.vmware.esxi_maintenance_mode:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        esxi_hostname: "{{ item.value.FQDN | lower }}"
-        vsan: noAction
-        state: present
+        esxi_host_name: "{{ item.value.FQDN | lower }}"
+        enable_maintenance_mode: true
+        vsan_compliance_mode: noAction
       loop: "{{ Nested_ESXi.Host | dict2items }}"
       ignore_errors: true
       when:
         - Nested_Cluster[item.value.Cluster]['DeployHosts']
 
     - name: Shutdown nested ESXi hosts
-      community.vmware.vmware_host_powerstate:
+      vmware.vmware.esxi_powerstate:
         hostname: "{{ Nested_vCenter.FQDN }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        esxi_hostname: "{{ item.value.FQDN | lower }}"
+        esxi_host_name: "{{ item.value.FQDN | lower }}"
+        state: powered-off
       loop: "{{ Nested_ESXi.Host | dict2items }}"
       ignore_errors: true
       when:

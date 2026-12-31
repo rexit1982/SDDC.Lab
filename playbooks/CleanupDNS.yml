@@ -2604,7 +2604,7 @@
         - Deploy.Setting.IPv4
         - item.Name      | default(None) is not none
         - item.Addresses | default(None) is not none
-        - item.Addresses | ansible.utils.ipv4 | ansible.utils.ipaddr('address') | first | length > 0
+        - (item.Addresses | ansible.utils.ipv4 | ansible.utils.ipaddr('address')) is truthy
 
     - name: IPv4 'A' records for DNS_Records (Only first IPv4 address)
       community.general.nsupdate:
@@ -2621,7 +2621,7 @@
         - Deploy.Setting.IPv4
         - item.Name      | default(None) is not none
         - item.Addresses | default(None) is not none
-        - item.Addresses | ansible.utils.ipv4 | ansible.utils.ipaddr('address') | first | length > 0
+        - (item.Addresses | ansible.utils.ipv4 | ansible.utils.ipaddr('address')) is truthy
 
     - name: DEBUG -- Display IPv4 'PTR' records for DNS_Records (All IPv4 addresses)
       ansible.builtin.pause:
@@ -2646,7 +2646,7 @@
         - Deploy.Setting.IPv4
         - item.0.Name | default(None) is not none
         - item.1      | default(None) is not none
-        - item.1      | ansible.utils.ipv4 | ansible.utils.ipaddr('address')
+        - (item.1 | ansible.utils.ipv4 | ansible.utils.ipaddr('address')) is truthy
 
     - name: IPv4 'PTR' records for DNS_Records (All IPv4 addresses)
       community.general.nsupdate:
@@ -2663,7 +2663,7 @@
         - Deploy.Setting.IPv4
         - item.0.Name | default(None) is not none
         - item.1      | default(None) is not none
-        - item.1      | ansible.utils.ipv4 | ansible.utils.ipaddr('address')
+        - (item.1 | ansible.utils.ipv4 | ansible.utils.ipaddr('address')) is truthy
 
 
 ##
@@ -2699,7 +2699,7 @@
         - item.Name      | default(None) is not none
         - item.Addresses | default(None) is not none
         - item.Addresses | ansible.utils.ipv6 | ansible.utils.ipaddr('address') | length > 0
-        - item.Addresses | ansible.utils.ipv6 | ansible.utils.ipaddr('address') | first | length > 0
+        - (item.Addresses | ansible.utils.ipv6 | ansible.utils.ipaddr('address')) is truthy
 
     - name: IPv6 'AAAA' records for DNS_Records (Only first IPv6 address)
       community.general.nsupdate:
@@ -2717,7 +2717,7 @@
         - item.Name      | default(None) is not none
         - item.Addresses | default(None) is not none
         - item.Addresses | ansible.utils.ipv6 | ansible.utils.ipaddr('address') | length > 0
-        - item.Addresses | ansible.utils.ipv6 | ansible.utils.ipaddr('address') | first | length > 0
+        - (item.Addresses | ansible.utils.ipv6 | ansible.utils.ipaddr('address')) is truthy
 
     - name: DEBUG -- Display IPv6 'PTR' record for Nested_Replication (All IPv6 addresses)
       ansible.builtin.pause:
@@ -2742,7 +2742,7 @@
         - Deploy.Setting.IPv6
         - item.0.Name | default(None) is not none
         - item.1      | default(None) is not none
-        - item.1      | ansible.utils.ipv6 | ansible.utils.ipaddr('address')
+        - (item.1 | ansible.utils.ipv6 | ansible.utils.ipaddr('address')) is truthy
 
     - name: IPv6 'PTR' records for Nested_Replication (All IPv6 addresses)
       community.general.nsupdate:
@@ -2759,4 +2759,4 @@
         - Deploy.Setting.IPv6
         - item.0.Name | default(None) is not none
         - item.1      | default(None) is not none
-        - item.1      | ansible.utils.ipv6 | ansible.utils.ipaddr('address')
+        - (item.1 | ansible.utils.ipv6 | ansible.utils.ipaddr('address')) is truthy

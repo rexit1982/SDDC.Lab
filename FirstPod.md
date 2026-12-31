@@ -48,7 +48,7 @@ The Ansible controller is the machine from which you will run the Ansible script
 
 ### Software
 After you've installed the Ubuntu OS and applied the latest updates, some additional software is required to turn this machine into an Ansible controller for your SDDC.Lab Pods. You can simply copy and paste the commands below. Installation of the additional software will only take some minutes.  This project requires Ansible
-version 2.12.x.
+version 14.7.0 (ansible-core 2.21), which needs Python 3.12 or later. Ubuntu 24.04 and later include a suitable Python version.
 
 1. Update package information\
    ```

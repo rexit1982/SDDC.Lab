@@ -252,8 +252,8 @@
 # if two sites attempt to onboard at the same time.  To address this race condition, the following was done:
 #   a) added the "ignore_errors" argument to ignore the error when it occurs
 #   b) added the UNTIL condition which checks for when the object was changed/updated (failure returns the object as NOT having been changed)
-#   c) looking for the word "created" in the returned message
-#   d) Because failures return the error message in "msg" instead of "messages", the 'default(None)' is added in case the 'message' variable is not in the response (i.e. Failure)
+#   c) looking for the word "created" or "updated" in the returned message
+#   d) Because failures return the error message in "msg" instead of "messages", the 'default' is added in case the 'message' variable is not in the response (i.e. Failure)
 # Other option would be to convert this to the NSX-T REST API call which is (_revision required):
 #                         PUT /global-manager/api/v1/global-infra/sites/<site-id>
 #
@@ -273,7 +273,7 @@
         state: present
       ignore_errors: true
       register: result
-      until: result.changed and '"created" in (result.message | default(None))'
+      until: result.changed and (result.message | default('', true)) is search('created|updated')
       retries: 60
       delay: 30
       when:

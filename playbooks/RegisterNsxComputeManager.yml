@@ -74,6 +74,15 @@
       when:
         - DEBUG.DisplayVariables
 
+# The NSX module can't look up the thumbprint itself on Python 3.12 or later, because it uses "ssl.wrap_socket"
+    - name: Obtain the SSL certificate of each Compute Manager
+      community.crypto.get_certificate:
+        host: "{{ item.Address }}"
+        port: 443
+      register: compute_manager_certificates
+      loop: "{{ Nested_NSXT.System.Fabric.ComputeManagers }}"
+      when: Deploy.Product.NSXT.LocalManager.Deploy or Deploy.Product.NSXT.Federation.Deploy
+
     - name: Register NSX-T Compute Manager to Local Manager
       vmware.ansible_for_nsxt.nsxt_fabric_compute_managers:
         hostname: "{{ Nested_NSXT.Component.LocalManager_VIP.FQDN }}"
@@ -88,8 +97,11 @@
           credential_type: "{{ item.Credential.Type }}"
           username: "{{ item.Credential.User }}"
           password: "{{ item.Credential.Password }}"
+          thumbprint: "{{ (compute_manager_certificates.results[item_index].cert | community.crypto.x509_certificate_info).fingerprints.sha256 | upper }}"
         state: present
       loop: "{{ Nested_NSXT.System.Fabric.ComputeManagers }}"
+      loop_control:
+        index_var: item_index
       when: Deploy.Product.NSXT.LocalManager.Deploy
 
     - name: Register NSX-T Compute Manager to Global Manager
@@ -106,8 +118,11 @@
           credential_type: "{{ item.Credential.Type }}"
           username: "{{ item.Credential.User }}"
           password: "{{ item.Credential.Password }}"
+          thumbprint: "{{ (compute_manager_certificates.results[item_index].cert | community.crypto.x509_certificate_info).fingerprints.sha256 | upper }}"
         state: present
       loop: "{{ Nested_NSXT.System.Fabric.ComputeManagers }}"
+      loop_control:
+        index_var: item_index
       when:
         - Deploy.Product.NSXT.Federation.Deploy
         - Deploy.Product.NSXT.GlobalManager.SiteCode == SiteCode

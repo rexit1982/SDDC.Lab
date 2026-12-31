@@ -299,19 +299,20 @@
 
 # REMINDER: Can not remove parent folder because other Pods are using it
     - name: Remove Child VM Folder
-      community.vmware.vcenter_folder:
+      vmware.vmware.folder:
         hostname: "{{ Target.FQDN }}"
         username: "{{ Target.User }}"
         password: "{{ Target.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
         datacenter: "{{ Target.DataCenter }}"
         folder_type: vm
-        parent_folder: "{{ Target.VMFolder | regex_replace('^(.*)/.*$', '\\1') }}"                     # Extract parent folder from VMFolder full path
-        folder_name: "{{ Target.VMFolder | regex_replace('^.*/(.*)$', '\\1') }}"                     # Extract remaining folder name
+        relative_path: "{{ Target.VMFolder }}"
         state: absent
+        remove_vm_data: false                                                                        # Leftover VMs are only removed from inventory
       ignore_errors: true
       when:
         - Target.Deployment == "vCenter"
+        - "'/' in Target.VMFolder"                                                                   # A top-level folder can be shared with other Pods, so keep it
 
 ##
 ## Delete DRS VM-VM Affinity Rule

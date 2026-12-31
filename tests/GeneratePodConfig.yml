@@ -11,8 +11,8 @@
     - ../templates.yml
 
   vars:
-    - PodTemplate: "Pod_Config.j2"
-    - PodConfigFile: "config_TEST.yml"
+    PodTemplate: "Pod_Config.j2"
+    PodConfigFile: "config_TEST.yml"
 
   vars_prompt:
     - name: SourceConfigPath

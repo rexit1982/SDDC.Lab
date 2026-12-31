@@ -425,11 +425,14 @@
 ## Verify Target.FQDN (Host)
 ##
     - name: Gather information on ESXi Host (Host Deployment)
-      community.vmware.vmware_host_facts:
+      vmware.vmware.esxi_info:
         hostname: "{{ Target.FQDN }}"
         username: "{{ Target.User }}"
         password: "{{ Target.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
+        schema: vsphere                                                                              # Only the connection matters here, so skip the
+        properties:                                                                                  # hardware, network, and vSAN details
+          - name
       ignore_errors: true
       register: host_facts
       when:

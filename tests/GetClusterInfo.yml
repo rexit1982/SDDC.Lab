@@ -9,7 +9,7 @@
   name: GetClusterInfo.yml
   tasks:
     # - name: Get Cluster Info For Data Center {{ Nested_vCenter.DataCenter }}
-    #   community.vmware.vmware_cluster_info:
+    #   vmware.vmware.cluster_info:
     #     hostname: "{{ Nested_vCenter.FQDN | lower }}"
     #     username: "{{ Nested_vCenter.User }}"
     #     password: "{{ Nested_vCenter.Password }}"
@@ -30,7 +30,7 @@
     #       ===========================================================================================
 
     - name: Get Cluster Info For {{ Nested_ALB.Infrastructure.CloudResource.ServiceEngineGroup.Cloud.NSXT.AdvancedSetting.Cluster }}
-      community.vmware.vmware_cluster_info:
+      vmware.vmware.cluster_info:
         hostname: "{{ Nested_vCenter.FQDN | lower }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
@@ -56,11 +56,9 @@
         prompt: |
           ============================= Display MoRefID ==============================
 
-          MoRefID for vSphere Cluster '{{ result | community.general.json_query(query) }}'
+          MoRefID for vSphere Cluster '{{ result.clusters[Nested_ALB.Infrastructure.CloudResource.ServiceEngineGroup.Cloud.NSXT.AdvancedSetting.Cluster].moid }}'
 
           ===========================================================================================
-      vars:
-        query: "clusters.{{ Nested_ALB.Infrastructure.CloudResource.ServiceEngineGroup.Cloud.NSXT.AdvancedSetting.Cluster }}.moid"
 
 
 

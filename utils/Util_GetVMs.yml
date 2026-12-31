@@ -18,18 +18,18 @@
 - hosts: localhost
   name: util_GetVMs.yml
   vars:
-    - LOCAL_OutputFile: "GetVMs_List.yml"
-    - LOCAL_Template: "Util_GetVMs_Output_Template.j2"
-    - LOCAL_DestinationFolder: "/home/{{ lookup('env','USER') }}"
-    - DEBUG:
+    LOCAL_OutputFile: "GetVMs_List.yml"
+    LOCAL_Template: "Util_GetVMs_Output_Template.j2"
+    LOCAL_DestinationFolder: "/home/{{ lookup('env','USER') }}"
+    DEBUG:
         DisplayVMs: false                                                                   # Display VM information on screen during execution
         IncludeRawVMData: false                                                             # Include raw VM data at the end of the GetVMs_List.yaml file
-    - vCenter:
+    vCenter:
         Server: OKN-vCenter.SDDC.Lab
         User: administrator@vsphere.local
         Password: VMware1!
         DataCenter: OKN-DataCenter
-    - FilterBy:
+    FilterBy:
         vSphereClusters: []                                                                # Specify vSphere clusters to match against. To include all clusters, set to empty list, which is [].
         PortGroups: []                                                                     # Specify vSphere PortGroups to match against.  To include all Port-Groups, set to empty list, which is [].
 

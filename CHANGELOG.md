@@ -3347,6 +3347,17 @@
     - ```config.yml```
     - ```software.yml```
     - ```templates.yml```
+  - Updated the Ansible versions.  Ansible 14 needs Python 3.12 or later on the Ansible controller (Ubuntu 24.04 or later):
+    - ```pip3_requirements.txt```: ```ansible``` is now 14.7.0.  ```vcf-sdk``` replaces ```vmware-vcenter```, ```vmware-vapi-common-client``` and the vSphere Automation SDK.  Added ```six```.
+    - ```requirements.yml```: ```community.vmware``` is now 7.0.0, ```vyos.vyos``` is now 6.2.0 and ```vmware.alb``` is now 30.2.7.  Added ```vmware.vmware``` 2.14.0.
+  - Replaced the modules that ```community.vmware``` 7.0.0 removed or deprecated with their ```vmware.vmware``` replacements in all playbooks and utilities.
+  - ```Undeploy.yml```: The VM folder is now only removed if it is inside another folder, because a top-level folder can be shared with other Pods.
+  - ```playbooks/RegisterNsxComputeManager.yml```: The playbook now looks up the vCenter Server thumbprint itself, because the NSX module can't do that on Python 3.12 or later.
+  - ```playbooks/UpdateDNS.yml``` and ```playbooks/CleanupDNS.yml```: Records in ```DNS_Records``` that only have IPv4 or only have IPv6 addresses no longer cause an error.
+  - Corrected conditions, play variables and license templates that newer Ansible versions no longer accept.
+  - Be sure to run on your Ansible controller:
+    - ```pip3 install --upgrade -r ~/git/SDDC.Lab/pip3_requirements.txt```
+    - ```ansible-galaxy collection install --upgrade -r ~/git/SDDC.Lab/requirements.yml```
 
 ### Added by Aaron Ellis
   - Added support for Ubuntu Server 26.04 LTS for the DNS/NTP server, which is now the default version.  Version 22.04 can still be selected.  (NOT YET TESTED with a full deployment on vSphere)

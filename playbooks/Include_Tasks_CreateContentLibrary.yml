@@ -80,15 +80,14 @@
 ## Create 'Local' Content Library
 ##
     - name: Create 'local' vSphere Content Library
-      community.vmware.vmware_content_library_manager:
+      vmware.vmware.local_content_library:
         hostname: "{{ Nested_vCenter.FQDN | lower }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        library_name: "{{ item.value.Name }}"
-        library_description: "{{ item.value.Description }}"
-        library_type: "{{ item.value.Type }}"
-        datastore_name: "{{ library_datastore }}"
+        name: "{{ item.value.Name }}"
+        description: "{{ item.value.Description }}"
+        datastore: "{{ library_datastore }}"
       when:
         - item.value.Enable
         - item.value.Type == "local"
@@ -287,15 +286,14 @@
 ## Create 'subscribed' vSphere Content Library
 ##
     - name: Create 'subscribed' vSphere Content Library
-      community.vmware.vmware_content_library_manager:
+      vmware.vmware.subscribed_content_library:
         hostname: "{{ Nested_vCenter.FQDN | lower }}"
         username: "{{ Nested_vCenter.User }}"
         password: "{{ Nested_vCenter.Password }}"
         validate_certs: "{{ Common.PKI.ValidateCerts }}"
-        library_name: "{{ item.value.Name }}"
-        library_description: "{{ item.value.Description }}"
-        library_type: "{{ item.value.Type }}"
-        datastore_name: "{{ library_datastore }}"
+        name: "{{ item.value.Name }}"
+        description: "{{ item.value.Description }}"
+        datastore: "{{ library_datastore }}"
         subscription_url: "{{ library_subscription_url }}"
         ssl_thumbprint: "{{ ssl_thumbprint }}"
         update_on_demand: "{{ item.value.Subscribed.UpdateOnDemand }}"
