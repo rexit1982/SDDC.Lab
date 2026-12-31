@@ -1,0 +1,340 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/DeployVcfWorkloadDomain.yml
+##
+---
+- name: DeployVcfWorkloadDomain.yml
+  hosts: localhost
+  vars:
+    local_sddcmanager: "{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}"
+    local_domain: "{{ Nested_VCFInstaller.Deploy.WorkloadDomain }}"
+    local_hosts: "{{ Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list }}"
+  tasks:
+    - name: DeployVcfWorkloadDomain_Playbook
+      ansible.builtin.debug:
+        msg: "Starting playbook: {{ ansible_play_name }}"
+
+    - name: Display error message if Pod-XXX-Config file is not valid or provided
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          *****************************************************************************************************
+          ****************************************** ERROR MESSAGE ********************************************
+          *****************************************************************************************************
+
+            A valid "Pod-XXX-Config.yml" file is required in order for this playbook to run.
+
+            Please verify:
+            ==============
+              1) You supplied a valid Pod-XXX-Config.yml file via the ansible-playbook -e "@Pod-XXX-Config.yml"
+                 command-line option.  Here is an example of a how to load a Pod-XXX-Config.yml file that is
+                 located in your home directory:
+                                    ansible-playbook -e "@~/Pod-XXX-Config.yml" Deploy.yml
+
+              2) The Pod-XXX-Config.yml file provided was created using the playbooks/CreatePodConfig.yml script.
+                 All Pod configuration files used to deploy labs MUST be generated using that script.
+
+              3) You included the proper path with the "-e" option to the Pod-XXX-Config.yml file.
+
+              4) You prefaced the file name in the "-e" option with a '@', as shown in the example above.
+
+          *****************************************************************************************************
+      when:
+        - Valid_Pod_Config_File is not defined
+
+    - name: Exit Ansible playbook if Pod-XXX-Config.yml file is not valid or provided
+      ansible.builtin.meta: end_play
+      when: Valid_Pod_Config_File is not defined
+
+    - name: Exit Ansible playbook if no VCF workload domain is to be deployed
+      ansible.builtin.meta: end_play
+      when: not (Deploy.Setting.DeployVCF and Deploy.Setting.DeployVCFWorkloadDomain)
+
+    - name: Look for an existing workload domain
+      block:
+        - name: Obtain an API token
+          ansible.builtin.include_tasks: Include_Tasks_GetSddcManagerToken.yml
+
+        - name: Get the domains
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/domains
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_domains
+
+        - name: Get the tasks which are not finished
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/tasks?pageSize=100
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_tasks
+
+        # A deployment which was started earlier is continued.  A second deployment of the same domain would fail, because the first
+        # one still uses the hosts.
+        - name: Select the existing workload domain
+          ansible.builtin.set_fact:
+            ExistingDomain: "{{ (sddcmgr_domains.json | default({}, true)).elements | default([], true) | selectattr('name', 'defined')
+                                | selectattr('name', 'equalto', local_domain.Name) | first | default({}) }}"
+
+        - name: Select the task which deploys the workload domain
+          ansible.builtin.set_fact:
+            ExistingDomainTask: |-
+              {%- set Found = namespace(Task={}) -%}
+              {%- set Names = [local_domain.Name, ExistingDomain.id | default(local_domain.Name)] | map('regex_escape') | join('|') -%}
+              {%- for Task in (sddcmgr_tasks.json | default({}, true)).elements | default([], true) -%}
+              {%-   set Title = (Task.type | default('', true) ~ ' ' ~ Task.name | default('', true)) | lower -%}
+              {%-   if 'domain' in Title and 'creat' in Title
+                       and Task | to_json is search('(^|[^A-Za-z0-9_-])(' ~ Names ~ ')($|[^A-Za-z0-9_-])')
+                       and Task.status | default('', true) | upper | replace(' ', '_') in ['PENDING', 'IN_PROGRESS', 'FAILED', 'COMPLETED_WITH_FAILURE']
+                       and Task.creationTimestamp | default('', true) >= Found.Task.creationTimestamp | default('', true) -%}
+              {%-     set Found.Task = Task -%}
+              {%-   endif -%}
+              {%- endfor -%}
+              {{ Found.Task }}
+
+    - name: Stop if the workload domain exists, but is not usable
+      ansible.builtin.fail:
+        msg: >-
+          The workload domain {{ local_domain.Name }} exists with status {{ ExistingDomain.status | default('unknown') }}, but the task which
+          deploys it was not found.  Check the workload domain in SDDC Manager at https://{{ local_sddcmanager }}
+      when:
+        - ExistingDomain | length > 0
+        - ExistingDomain.status | default('') | upper != 'ACTIVE'
+        - ExistingDomainTask | length == 0
+
+    - name: Prepare and start a new workload domain
+      when:
+        - ExistingDomain | length == 0
+        - ExistingDomainTask | length == 0
+      block:
+        - name: Start checking if the nested ESX hosts are available
+          ansible.builtin.uri:
+            url: https://{{ item.FQDN }}
+            validate_certs: false
+            timeout: 15
+          register: esx_check_result
+          until: esx_check_result.status == 200
+          retries: 20
+          delay: "{{ RetryDelay | default(60) }}"
+          loop: "{{ local_hosts }}"
+          loop_control:
+            label: "{{ item.VMName }}"
+
+        ##
+        ## Network pool
+        ##
+        - name: Get the network pools
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/network-pools
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_pools
+
+        - name: Create the network pool
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/network-pools
+            validate_certs: false
+            timeout: 300
+            method: POST
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            body_format: json
+            body: "{{ lookup('template', Target.TemplateFolder ~ '/VCF_WorkloadDomain_NetworkPool.j2') }}"
+            return_content: true
+            status_code: [200, 201]
+          register: sddcmgr_pool
+          when:
+            - local_domain.NetworkPool.Name not in (sddcmgr_pools.json.elements | default([], true) | map(attribute='name') | list)
+
+        - name: Set the ID of the network pool
+          ansible.builtin.set_fact:
+            NetworkPoolID: "{{ sddcmgr_pool.json.id if sddcmgr_pool is not skipped
+                               else (sddcmgr_pools.json.elements | selectattr('name', 'equalto', local_domain.NetworkPool.Name) | first).id }}"
+
+        ##
+        ## Hosts
+        ##
+        - name: Get the hosts
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/hosts
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_hosts
+
+        - name: Select the hosts which are not in SDDC Manager yet
+          ansible.builtin.set_fact:
+            NewHosts: "{{ local_hosts | rejectattr('FQDN', 'in', sddcmgr_hosts.json.elements | default([], true) | map(attribute='fqdn') | list) | list }}"
+
+        - name: Add the hosts to SDDC Manager
+          when:
+            - NewHosts | length > 0
+          block:
+            - name: Validate the hosts
+              ansible.builtin.include_tasks: Include_Tasks_ValidateSddcManagerSpec.yml
+              vars:
+                SpecType: hosts
+                SpecBody: "{{ lookup('template', Target.TemplateFolder ~ '/VCF_WorkloadDomain_Hosts.j2') }}"
+
+            - name: Commission the hosts
+              ansible.builtin.uri:
+                url: https://{{ local_sddcmanager }}/v1/hosts
+                validate_certs: false
+                timeout: 300
+                method: POST
+                headers:
+                  Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+                body_format: json
+                body: "{{ lookup('template', Target.TemplateFolder ~ '/VCF_WorkloadDomain_Hosts.j2') }}"
+                return_content: true
+                status_code: [200, 202]
+              register: sddcmgr_commission
+
+            - name: Set the ID of the task, and the counters
+              ansible.builtin.set_fact:
+                SddcTaskID: "{{ sddcmgr_commission.json.id }}"
+                SddcTaskRetries: "{{ Nested_VCFInstaller.Deploy.RetryAttempts | default(2) }}"
+                SddcTaskRound: 1
+
+            - name: Wait until the hosts are commissioned
+              ansible.builtin.include_tasks: Include_Tasks_WaitForSddcManagerTask.yml
+
+        - name: Obtain an API token
+          ansible.builtin.include_tasks: Include_Tasks_GetSddcManagerToken.yml
+
+        - name: Get the hosts which are available for a workload domain
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/hosts?status=UNASSIGNED_USEABLE
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_hosts
+
+        - name: Select the hosts of the workload domain
+          ansible.builtin.set_fact:
+            WorkloadHosts: "{{ sddcmgr_hosts.json.elements | default([], true) | selectattr('fqdn', 'in', local_hosts | map(attribute='FQDN') | list)
+                               | sort(attribute='fqdn') | list }}"
+
+        - name: Stop if a host is not available
+          ansible.builtin.fail:
+            msg: >-
+              These hosts are in SDDC Manager, but are not available for the workload domain:
+              {{ local_hosts | map(attribute='FQDN') | difference(WorkloadHosts | map(attribute='fqdn')) | sort | join(', ') }}.
+              Check their status in SDDC Manager at https://{{ local_sddcmanager }}
+          when:
+            - WorkloadHosts | length < local_hosts | length
+
+        ##
+        ## Cluster image
+        ##
+        - name: Get the cluster images
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/personalities
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_images
+
+        - name: Select the cluster image
+          ansible.builtin.set_fact:
+            ClusterImageID: "{{ (local_named or (local_images if local_images | length == 1 else [])) | map(attribute='personalityId') | first | default('') }}"
+          vars:
+            local_images: "{{ sddcmgr_images.json.elements | default([], true) }}"
+            local_named: "{{ local_images | selectattr('personalityName', 'equalto', local_domain.ClusterImage) | list }}"
+
+        - name: Stop if the cluster image is not found
+          ansible.builtin.fail:
+            msg: >-
+              SDDC Manager has no cluster image with the name {{ local_domain.ClusterImage }}.  Set
+              Nested_VCFInstaller.Deploy.WorkloadDomain.ClusterImage to one of these names:
+              {{ sddcmgr_images.json.elements | default([], true) | map(attribute='personalityName') | join(', ') | default('(no images found)', true) }}
+          when:
+            - ClusterImageID | length == 0
+
+        ##
+        ## Workload domain
+        ##
+        - name: Validate the workload domain
+          ansible.builtin.include_tasks: Include_Tasks_ValidateSddcManagerSpec.yml
+          vars:
+            SpecType: domains
+            SpecBody: "{{ lookup('template', Target.TemplateFolder ~ '/VCF_WorkloadDomain.j2') }}"
+
+        - name: Obtain an API token
+          ansible.builtin.include_tasks: Include_Tasks_GetSddcManagerToken.yml
+
+        - name: Deploy the workload domain
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/domains
+            validate_certs: false
+            timeout: 300
+            method: POST
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            body_format: json
+            body: "{{ lookup('template', Target.TemplateFolder ~ '/VCF_WorkloadDomain.j2') }}"
+            return_content: true
+            status_code: [200, 202]
+          register: sddcmgr_deploy
+
+    - name: Wait until the workload domain is deployed
+      when:
+        - ExistingDomain.status | default('') | upper != 'ACTIVE'
+      block:
+        - name: Display information
+          ansible.builtin.pause:
+            seconds: "{{ NoticeDelay | default(20) }}"
+            prompt: |
+              ====================================================================================================
+              =============================================  NOTICE  =============================================
+              ====================================================================================================
+
+               Your VCF workload domain is now being deployed. This can take several hours depending on your environment.
+
+               This playbook follows the deployment until it is finished.  You can also track the progress in SDDC Manager
+               at: https://{{ local_sddcmanager }}
+
+               If you stop this playbook, the deployment continues.  Run the playbook again to keep following it.
+
+              ====================================================================================================
+
+        - name: Set the ID of the task, and the counters
+          ansible.builtin.set_fact:
+            SddcTaskID: "{{ ExistingDomainTask.id if ExistingDomainTask else sddcmgr_deploy.json.id }}"
+            SddcTaskRetries: "{{ Nested_VCFInstaller.Deploy.RetryAttempts | default(2) }}"
+            SddcTaskRound: 1
+
+        - name: Follow the deployment of the workload domain
+          ansible.builtin.include_tasks: Include_Tasks_WaitForSddcManagerTask.yml
+
+    - name: Display the result
+      ansible.builtin.debug:
+        msg: "The VCF workload domain {{ local_domain.Name }} is deployed.  vCenter Server: https://{{ Nested_VCFInstaller.Deploy.Product.WorkloadvCenter.Component.Appliance.FQDN }}"

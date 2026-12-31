@@ -111,36 +111,10 @@
   delay: "{{ ValidationDelay | default(30) }}"
   ignore_errors: true
 
-- name: Collect the failed checks
-  ansible.builtin.set_fact:
-    VCFValidationResult: "{{ (vcfinst_validation.json | default({}, true)).resultStatus | default('UNKNOWN', true) }}"
-    VCFValidationIssues: |-
-      {%- set Result = [] -%}
-      {%- macro Collect(Checks) -%}
-      {%-   for Check in Checks -%}
-      {%-     set Error = Check.errorResponse | default({}, true) -%}
-      {%-     set Nested = Check.nestedValidationChecks | default([], true) -%}
-      {%-     if Check.resultStatus | default('') == 'FAILED' and (Error or not Nested) -%}
-      {%-       set Messages = [Error.message | default('', true)]
-                              + (Error.nestedErrors | default([], true) | map(attribute='message', default='') | list)
-                              + (Error.causes | default([], true) | map(attribute='message', default='') | list) -%}
-      {%-       set _ = Result.append({'Severity': Check.severity | default('ERROR', true),
-                                       'Check': Check.description | default('Unknown check', true),
-                                       'Message': Messages | select | unique | join(' ') | default('No details', true),
-                                       'Remediation': Error.remediationMessage | default('', true)}) -%}
-      {%-     endif -%}
-      {%-     set _ = Collect(Nested) -%}
-      {%-   endfor -%}
-      {%- endmacro -%}
-      {%- set _ = Collect((vcfinst_validation.json | default({}, true)).validationChecks | default([], true)) -%}
-      {{ Result }}
-
-- name: Display the failed checks
-  ansible.builtin.debug:
-    msg: "{{ [item.Severity ~ ': ' ~ item.Check, item.Message, item.Remediation] | select | list }}"
-  loop: "{{ VCFValidationIssues }}"
-  loop_control:
-    label: "{{ item.Severity }}"
+- name: Collect and display the failed checks
+  ansible.builtin.include_tasks: Include_Tasks_ShowVcfValidation.yml
+  vars:
+    ValidationResponse: "{{ vcfinst_validation.json | default({}, true) }}"
 
 - name: Stop if the validation failed
   ansible.builtin.fail:

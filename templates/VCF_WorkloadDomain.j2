@@ -1,0 +1,190 @@
+{% set Product = Nested_VCFInstaller.Deploy.Product %}
+{% set Cluster = Product.WorkloadvCenter.Cluster %}
+{% set Gateway = Nested_VCFInstaller.Deploy.Network.VMManagement.Gateway %}
+{% set Mask = Nested_VCFInstaller.Deploy.Network.VMManagement.CIDR | ansible.utils.ipaddr('netmask') %}
+{% set NSXNodes = [Product.WorkloadNSX] + ([Product.WorkloadNSXNode2, Product.WorkloadNSXNode3] if Deploy.Setting.VCFDeploymentModel == 'HA' else []) %}
+{
+  "domainName": "{{ Nested_VCFInstaller.Deploy.WorkloadDomain.Name }}",
+  "deployWithoutLicenseKeys": true,
+  "ssoDomainSpec": {
+    "ssoDomainName": "{{ Product.WorkloadvCenter.SSODomain }}",
+    "ssoDomainPassword": "{{ Product.WorkloadvCenter.Credential.admin.Password }}"
+  },
+  "vcenterSpec": {
+    "name": "{{ Product.WorkloadvCenter.Component.Appliance.VMName }}",
+    "datacenterName": "{{ Product.WorkloadvCenter.DataCenter }}",
+    "vmSize": "{{ Product.WorkloadvCenter.Component.Appliance.Deployment.Size }}",
+    "rootPassword": "{{ Product.WorkloadvCenter.Credential.root.Password }}",
+    "networkDetailsSpec": {
+      "dnsName": "{{ Product.WorkloadvCenter.Component.Appliance.FQDN }}",
+      "gateway": "{{ Gateway }}",
+      "subnetMask": "{{ Mask }}"
+    }
+  },
+  "nsxTSpec": {
+    "formFactor": "{{ Product.WorkloadNSX.Component.Appliance.Deployment.Size }}",
+    "vipFqdn": "{{ Product.WorkloadNSX.Component.Cluster.FQDN }}",
+    "nsxManagerRootPassword": "{{ Product.WorkloadNSX.Credential.root.Password }}",
+    "nsxManagerAdminPassword": "{{ Product.WorkloadNSX.Credential.admin.Password }}",
+    "nsxManagerAuditPassword": "{{ Product.WorkloadNSX.Credential.audit.Password }}",
+    "nsxManagerSpecs": [
+{% for Node in NSXNodes %}
+      {
+        "name": "{{ Node.Component.Appliance.VMName }}",
+        "networkDetailsSpec": {
+          "dnsName": "{{ Node.Component.Appliance.FQDN }}",
+          "gateway": "{{ Gateway }}",
+          "subnetMask": "{{ Mask }}"
+        }
+      }{% if not loop.last %},{% endif %}
+
+{% endfor %}{# Node #}
+    ]
+  },
+  "computeSpec": {
+    "clusterSpecs": [
+      {
+        "name": "{{ Cluster }}",
+        "clusterImageId": "{{ ClusterImageID }}",
+        "datastoreSpec": {
+          "vsanDatastoreSpec": {
+            "datastoreName": "{{ Product.WorkloadvSAN.Datastore }}",
+            "esaConfig": {
+{% if Deploy.Software.VCFInstaller.Version is version('9.1', '>=') %}
+              "skipHclAutoDiskClaim": true,
+{% endif %}{# Deploy.Software.VCFInstaller.Version #}
+              "enabled": true
+            }
+          }
+        },
+        "hostSpecs": [
+{% for Host in WorkloadHosts %}
+          {
+            "id": "{{ Host.id }}",
+            "hostNetworkSpec": {
+              "vmNics": [
+                {
+                  "id": "vmnic0",
+                  "vdsName": "{{ Cluster }}-vds01",
+                  "uplink": "uplink1"
+                },
+                {
+                  "id": "vmnic1",
+                  "vdsName": "{{ Cluster }}-vds01",
+                  "uplink": "uplink2"
+                },
+                {
+                  "id": "vmnic2",
+                  "vdsName": "{{ Cluster }}-vds02",
+                  "uplink": "uplink1"
+                },
+                {
+                  "id": "vmnic3",
+                  "vdsName": "{{ Cluster }}-vds02",
+                  "uplink": "uplink2"
+                }
+              ]
+            }
+          }{% if not loop.last %},{% endif %}
+
+{% endfor %}{# Host #}
+        ],
+        "networkSpec": {
+          "vdsSpecs": [
+            {
+              "name": "{{ Cluster }}-vds01",
+              "mtu": 9000,
+              "portGroupSpecs": [
+{% for Type, Name in [('MANAGEMENT', 'mgmt'), ('VMOTION', 'vmotion'), ('VSAN', 'vsan')] %}
+                {
+                  "name": "{{ Cluster }}-vds01-pg-{{ Name }}",
+                  "transportType": "{{ Type }}",
+                  "teamingPolicy": "loadbalance_loadbased",
+                  "activeUplinks": [
+                    "uplink1",
+                    "uplink2"
+                  ],
+                  "standByUplinks": []
+                }{% if not loop.last %},{% endif %}
+
+{% endfor %}{# Type, Name #}
+              ]
+            },
+            {
+              "name": "{{ Cluster }}-vds02",
+              "mtu": 9000,
+              "nsxtSwitchConfig": {
+                "transportZones": [
+                  {
+                    "name": "{{ Cluster }}-overlay-zone",
+                    "transportType": "OVERLAY"
+                  }
+                ]
+              }
+            }
+          ],
+          "nsxClusterSpec": {
+            "nsxTClusterSpec": {
+              "ipAddressPoolsSpec": [
+                {
+                  "name": "{{ Product.WorkloadNSX.Component.TEP.PoolName }}",
+                  "subnets": [
+                    {
+                      "cidr": "{{ Product.WorkloadNSX.Component.TEP.CIDR }}",
+                      "gateway": "{{ Product.WorkloadNSX.Component.TEP.Gateway }}",
+                      "ipAddressPoolRanges": [
+                        {
+                          "start": "{{ Product.WorkloadNSX.Component.TEP.StartIPAddress }}",
+                          "end": "{{ Product.WorkloadNSX.Component.TEP.EndIPAddress }}"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "uplinkProfiles": [
+                {
+                  "name": "{{ Cluster }}-uplink-profile",
+                  "transportVlan": {{ Product.WorkloadNSX.Component.TEP.VLAN }},
+                  "teamings": [
+                    {
+                      "policy": "LOADBALANCE_SRCID",
+                      "activeUplinks": [
+                        "uplink-1",
+                        "uplink-2"
+                      ],
+                      "standByUplinks": []
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "networkProfiles": [
+            {
+              "name": "{{ Cluster }}-network-profile",
+              "isDefault": true,
+              "nsxtHostSwitchConfigs": [
+                {
+                  "vdsName": "{{ Cluster }}-vds02",
+                  "uplinkProfileName": "{{ Cluster }}-uplink-profile",
+                  "ipAddressPoolName": "{{ Product.WorkloadNSX.Component.TEP.PoolName }}",
+                  "vdsUplinkToNsxUplink": [
+                    {
+                      "vdsUplinkName": "uplink1",
+                      "nsxUplinkName": "uplink-1"
+                    },
+                    {
+                      "vdsUplinkName": "uplink2",
+                      "nsxUplinkName": "uplink-2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

@@ -331,6 +331,14 @@
     - Deploy.Product.VCFInstaller.Deploy
     - Deploy.Setting.DeployVCF
     - not Deploy.Setting.DeployESXiOnly
+
+# Deploy VCF workload domain (Nested)
+- ansible.builtin.import_playbook: playbooks/DeployVcfWorkloadDomain.yml
+  when:
+    - Deploy.Product.VCFInstaller.Deploy
+    - Deploy.Setting.DeployVCF
+    - Deploy.Setting.DeployVCFWorkloadDomain
+    - not Deploy.Setting.DeployESXiOnly
     
 # Deploy SSPI (Nested)
 - ansible.builtin.import_playbook: playbooks/DeploySSPI.yml

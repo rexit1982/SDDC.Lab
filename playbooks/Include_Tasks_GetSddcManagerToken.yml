@@ -1,0 +1,26 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_GetSddcManagerToken.yml
+##
+##    Purpose: Logs in to the SDDC Manager API of the VCF management domain.  An access token is valid for one hour.
+##
+##    Returns: sddcmgr_token - API access token
+##
+---
+- name: Obtain an API token from SDDC Manager
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}/v1/tokens
+    validate_certs: false
+    timeout: 30
+    method: POST
+    body_format: json
+    body:
+      username: "administrator@{{ Nested_VCFInstaller.Deploy.Product.vCenter.SSODomain }}"
+      password: "{{ Nested_VCFInstaller.Deploy.Product.vCenter.Credential.admin.Password }}"
+    return_content: true
+    status_code: 200
+  register: sddcmgr_token
+  until: sddcmgr_token.status | default(0) == 200
+  retries: "{{ TokenRetries | default(10) }}"
+  delay: "{{ TokenDelay | default(30) }}"

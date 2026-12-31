@@ -113,6 +113,7 @@ Deploy:
     DeployVCF: false                                      # DeployVCF - Set to "true" if you want to deploy a Pod with a router, the optional DNS server, and a VCF instance
     VCFDeploymentModel: Simple                            # Simple = One node for each component (at least 3 management hosts)
                                                           # HA     = Several nodes for NSX and VCF Operations (at least 4 management hosts)
+    DeployVCFWorkloadDomain: false                        # DeployVCFWorkloadDomain - Set to "true" if you want to deploy a VCF workload domain after the management domain.  Requires "DeployVCF".
   Software:
     Options:
       UseLocalInstaller: true
@@ -1023,6 +1024,25 @@ Nested_VCFInstaller:
         Domain:  "{{ Common.DNS.Domain }}"
       NTP:
         Server:  "{{ Common.NTP.Server1.IPv4 }}"
+    WorkloadDomain:                                         # Used when Deploy.Setting.DeployVCFWorkloadDomain is true
+      Name: workload-domain
+      ClusterImage: Management-Domain-ESXi-Personality      # vLCM image in SDDC Manager.  If there is only one image, that one is used.
+      NetworkPool:                                          # The addresses must not overlap with those of the management domain (see Network below)
+        Name: "{{ SiteCode }}-wld-network-pool"
+        vMotion:
+          VLAN:           "{{ Net.vMotion.VLAN }}"
+          CIDR:           "{{ Net.vMotion.IPv4.Network }}.0/{{ Net.vMotion.IPv4.Prefix }}"
+          Gateway:        "{{ Net.vMotion.IPv4.Network }}.1"
+          MTU:            "{{ Net.vMotion.MTU }}"
+          StartIPAddress: "{{ Net.vMotion.IPv4.Network }}.171"
+          EndIPAddress:   "{{ Net.vMotion.IPv4.Network }}.178"
+        vSAN:
+          VLAN:           "{{ Net.vSAN.VLAN }}"
+          CIDR:           "{{ Net.vSAN.IPv4.Network }}.0/{{ Net.vSAN.IPv4.Prefix }}"
+          Gateway:        "{{ Net.vSAN.IPv4.Network }}.1"
+          MTU:            "{{ Net.vSAN.MTU }}"
+          StartIPAddress: "{{ Net.vSAN.IPv4.Network }}.171"
+          EndIPAddress:   "{{ Net.vSAN.IPv4.Network }}.178"
     Product:
       VCFOperations:
         Credential:
@@ -1283,6 +1303,87 @@ Nested_VCFInstaller:
       vSAN:
         Datastore: "{{ SiteCode }}-mgmt-cluster1-ds-vsan01"
 
+      ##
+      ## Workload domain.  It is deployed when Deploy.Setting.DeployVCFWorkloadDomain is true.  Nodes 2 and 3 of NSX are deployed
+      ## when Deploy.Setting.VCFDeploymentModel is HA.  These appliances run on the hosts of the management domain.
+      ##
+      WorkloadvCenter:
+        Credential:
+          root:
+            Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+          admin:
+            Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-wld-vcenter.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-wld-vcenter"
+            Deployment:
+              Size:  small
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.70"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(70) }}"
+        DataCenter: "{{ SiteCode }}-vcf-wld-datacenter"
+        Cluster: "{{ SiteCode }}-vcf-wld-cluster-1"
+        SSODomain: wld.sso                                # Must differ from the SSO domain of the management domain
+      WorkloadNSX:
+        Credential:
+          root:
+            Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+          admin:
+            Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+          audit:
+            Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-wld-nsx-lm-1.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-wld-nsx-lm-1"
+            Deployment:
+              Size:  medium
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.72"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(72) }}"
+          Cluster:
+            FQDN: "{{ SiteCode }}-vcf-wld-nsx-lm.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-wld-nsx-lm"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.71"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(71) }}"
+          TEP:
+            PoolName:       "{{ SiteCode }}-wld-host-tep-pool"
+            CIDR:           "{{ Net.Transport.IPv4.Network }}.0/{{ Net.Transport.IPv4.Prefix }}"
+            Gateway:        "{{ Net.Transport.IPv4.Network }}.1"
+            StartIPAddress: "{{ Net.Transport.IPv4.Network }}.100"      # Must not overlap with the pool of the management domain
+            EndIPAddress:   "{{ Net.Transport.IPv4.Network }}.189"
+            VLAN:           "{{ Net.Transport.VLAN }}"
+      WorkloadNSXNode2:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-wld-nsx-lm-2.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-wld-nsx-lm-2"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.73"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(73) }}"
+      WorkloadNSXNode3:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-wld-nsx-lm-3.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-wld-nsx-lm-3"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.74"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(74) }}"
+      WorkloadvSAN:
+        Datastore: "{{ SiteCode }}-wld-cluster1-ds-vsan01"
+
       Hosts:
         - VMName: "{{ SiteCode }}-vcf-esx-1"
           FQDN: "{{ SiteCode }}-vcf-esx-1.{{ Common.DNS.Domain }}"
@@ -1407,7 +1508,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-5"
           FQDN: "{{ SiteCode }}-vcf-esx-5.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: false
+          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
@@ -1437,7 +1538,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-6"
           FQDN: "{{ SiteCode }}-vcf-esx-6.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: false
+          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
@@ -1467,7 +1568,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-7"
           FQDN: "{{ SiteCode }}-vcf-esx-7.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: false
+          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
@@ -1497,7 +1598,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-8"
           FQDN: "{{ SiteCode }}-vcf-esx-8.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: false
+          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain and Deploy.Setting.VCFDeploymentModel == 'HA' }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"

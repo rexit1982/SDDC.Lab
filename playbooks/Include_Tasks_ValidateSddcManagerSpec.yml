@@ -1,0 +1,72 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_ValidateSddcManagerSpec.yml
+##
+##    Purpose: Lets SDDC Manager validate a specification.  Failed checks and warnings are displayed.  The playbook stops if the
+##             validation fails, unless Nested_VCFInstaller.Deploy.IgnoreValidationErrors is true.
+##
+##  Variables: SpecType          - hosts or domains
+##             SpecBody          - Specification to validate
+##             ValidationRetries - Number of times to check if the validation is finished
+##             ValidationDelay   - Seconds between checks
+##
+---
+- name: Obtain an API token
+  ansible.builtin.include_tasks: Include_Tasks_GetSddcManagerToken.yml
+
+- name: "Start the validation of the {{ SpecType }}"
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}/v1/{{ SpecType }}/validations
+    validate_certs: false
+    timeout: 900
+    method: POST
+    headers:
+      Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+    body_format: json
+    body: "{{ SpecBody }}"
+    return_content: true
+    status_code: [200, 202]
+  register: sddcmgr_validation_start
+  failed_when: false
+
+- name: "Stop if SDDC Manager does not accept the specification of the {{ SpecType }}"
+  ansible.builtin.fail:
+    msg: >-
+      SDDC Manager did not accept the specification of the {{ SpecType }} (status {{ sddcmgr_validation_start.status | default('unknown') }}):
+      {{ sddcmgr_validation_start.json | default(sddcmgr_validation_start.msg | default('no details'), true) }}
+  when:
+    - sddcmgr_validation_start.status | default(0) not in [200, 202] or (sddcmgr_validation_start.json | default({}, true)).id is not defined
+
+- name: "Wait until the validation of the {{ SpecType }} is finished"
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}/v1/{{ SpecType }}/validations/{{ sddcmgr_validation_start.json.id }}
+    validate_certs: false
+    timeout: 60
+    method: GET
+    headers:
+      Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+    return_content: true
+    status_code: [200, 202]
+  register: sddcmgr_validation
+  until: (sddcmgr_validation.json | default({}, true)).executionStatus | default('IN_PROGRESS') not in ['IN_PROGRESS', 'CANCELLATION_IN_PROGRESS']
+  retries: "{{ ValidationRetries | default(90) }}"
+  delay: "{{ ValidationDelay | default(30) }}"
+  ignore_errors: true
+  when:
+    - sddcmgr_validation_start.json.executionStatus | default('IN_PROGRESS') == 'IN_PROGRESS'
+
+- name: Collect and display the failed checks
+  ansible.builtin.include_tasks: Include_Tasks_ShowVcfValidation.yml
+  vars:
+    ValidationResponse: "{{ (sddcmgr_validation_start.json if sddcmgr_validation is skipped else sddcmgr_validation.json) | default({}, true) }}"
+
+- name: "Stop if the validation of the {{ SpecType }} failed"
+  ansible.builtin.fail:
+    msg: >-
+      The validation of the {{ SpecType }} ended with status {{ VCFValidationResult }}.  The {{ SpecType }} were not added.
+      Correct the issues listed above, and run the playbook again.  To continue anyway, set
+      Nested_VCFInstaller.Deploy.IgnoreValidationErrors to true.
+  when:
+    - VCFValidationResult not in ['SUCCEEDED', 'WARNING']
+    - not Nested_VCFInstaller.Deploy.IgnoreValidationErrors | default(false) | bool
