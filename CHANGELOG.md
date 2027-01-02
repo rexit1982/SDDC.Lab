@@ -3404,6 +3404,7 @@
   - Updated ```playbooks/DeployDNSServer.yml``` so that the volume label of the custom ISO follows the selected Ubuntu version.
   - Increased the time ```playbooks/DeployDNSServer.yml``` waits for the Ubuntu installation from 30 to 90 minutes.
   - Added ```playbooks/Include_Tasks_DownloadUbuntuPackages.yml```, which downloads the packages that are missing on the Ubuntu 26.04 ISO to the software repository, and adds them to the custom ISO.  They are only downloaded again when the ISO or the list of packages changes.
+  - Changed the timers in the DNS zone templates (```templates/BIND_v9_db.*.j2```) to the values that the BIND DNSSEC Guide uses in its examples, as names that did not exist yet could be remembered as missing for up to a week.  The negative cache TTL is now 5 minutes (was 1 week), refresh is 30 minutes (was 1 week) and retry is 15 minutes (was 1 day).  The default TTL is now 1 hour (was 1 week), which matches the records that ```playbooks/UpdateDNS.yml``` adds.  An existing DNS server is not changed.
   - Changed the Ubuntu Server 22.04 and 24.04 downloads in ```software_sample.yml``` to the v22.04.5 and v24.04.5 release images, as the daily build location does not always contain an amd64 image.
   - Be sure to update your:
     - ```config.yml```

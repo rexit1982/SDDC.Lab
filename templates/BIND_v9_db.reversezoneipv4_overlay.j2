@@ -1,10 +1,10 @@
-$TTL 604800
+$TTL 3600
 {{ (Pod.BaseNetwork.IPv4 + '.0.0/16') | ansible.utils.ipaddr('revdns') | regex_replace('^.{4}(.*)$', '\\1') }}  IN SOA dns.{{ Common.DNS.Domain | lower }}. admin.{{ Common.DNS.Domain | lower }}. (
            1   ; Serial
-      604800   ; Refresh
-       86400   ; Retry
+        1800   ; Refresh
+         900   ; Retry
      2419200   ; Expire
-      604800 ) ; Negative Cache TTL
+         300 ) ; Negative Cache TTL
 ;
 
 ; Name servers
