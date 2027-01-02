@@ -68,18 +68,6 @@
             status_code: 200
           register: sddcmgr_domains
 
-        - name: Get the tasks which are not finished
-          ansible.builtin.uri:
-            url: https://{{ local_sddcmanager }}/v1/tasks?pageSize=100
-            validate_certs: false
-            timeout: 120
-            method: GET
-            headers:
-              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
-            return_content: true
-            status_code: 200
-          register: sddcmgr_tasks
-
         # A deployment which was started earlier is continued.  A second deployment of the same domain would fail, because the first
         # one still uses the hosts.
         - name: Select the existing workload domain
@@ -87,21 +75,11 @@
             ExistingDomain: "{{ (sddcmgr_domains.json | default({}, true)).elements | default([], true) | selectattr('name', 'defined')
                                 | selectattr('name', 'equalto', local_domain.Name) | first | default({}) }}"
 
-        - name: Select the task which deploys the workload domain
-          ansible.builtin.set_fact:
-            ExistingDomainTask: |-
-              {%- set Found = namespace(Task={}) -%}
-              {%- set Names = [local_domain.Name, ExistingDomain.id | default(local_domain.Name)] | map('regex_escape') | join('|') -%}
-              {%- for Task in (sddcmgr_tasks.json | default({}, true)).elements | default([], true) -%}
-              {%-   set Title = (Task.type | default('', true) ~ ' ' ~ Task.name | default('', true)) | lower -%}
-              {%-   if 'domain' in Title and 'creat' in Title
-                       and Task | to_json is search('(^|[^A-Za-z0-9_-])(' ~ Names ~ ')($|[^A-Za-z0-9_-])')
-                       and Task.status | default('', true) | upper | replace(' ', '_') in ['PENDING', 'IN_PROGRESS', 'FAILED', 'COMPLETED_WITH_FAILURE']
-                       and Task.creationTimestamp | default('', true) >= Found.Task.creationTimestamp | default('', true) -%}
-              {%-     set Found.Task = Task -%}
-              {%-   endif -%}
-              {%- endfor -%}
-              {{ Found.Task }}
+        - name: Look for the task which deploys the workload domain
+          ansible.builtin.include_tasks: Include_Tasks_FindSddcManagerTask.yml
+          vars:
+            TaskTitle: domain
+            TaskNames: "{{ [local_domain.Name, ExistingDomain.id | default(local_domain.Name)] }}"
 
     - name: Stop if the workload domain exists, but is not usable
       ansible.builtin.fail:
@@ -111,12 +89,12 @@
       when:
         - ExistingDomain | length > 0
         - ExistingDomain.status | default('') | upper != 'ACTIVE'
-        - ExistingDomainTask | length == 0
+        - ExistingTask | length == 0
 
     - name: Prepare and start a new workload domain
       when:
         - ExistingDomain | length == 0
-        - ExistingDomainTask | length == 0
+        - ExistingTask | length == 0
       block:
         - name: Start checking if the nested ESX hosts are available
           ansible.builtin.uri:
@@ -328,7 +306,7 @@
 
         - name: Set the ID of the task, and the counters
           ansible.builtin.set_fact:
-            SddcTaskID: "{{ ExistingDomainTask.id if ExistingDomainTask else sddcmgr_deploy.json.id }}"
+            SddcTaskID: "{{ ExistingTask.id if ExistingTask else sddcmgr_deploy.json.id }}"
             SddcTaskRetries: "{{ Nested_VCFInstaller.Deploy.RetryAttempts | default(2) }}"
             SddcTaskRound: 1
 

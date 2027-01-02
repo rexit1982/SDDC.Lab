@@ -316,6 +316,8 @@ When a Pod is deployed, various components are deployed as part of that Pod.  Ea
 | 75 | VCF Mgmt LM-2 | NSX Local Manager Node 2 in the VCF management domain (HA) | pod-240-vcf-mgmt-nsx-lm-2 | No |
 | 76 | VCF Mgmt LM-3 | NSX Local Manager Node 3 in the VCF management domain (HA) | pod-240-vcf-mgmt-nsx-lm-3 | No |
 | 77 | VCF Operations Replica | VCF Operations replica node (HA) | pod-240-vcf-operations-replica | No |
+| 78 | VCF Edge-1 | NSX Edge Node 1 in VCF | pod-240-vcf-edge-1 | No |
+| 79 | VCF Edge-2 | NSX Edge Node 2 in VCF | pod-240-vcf-edge-2 | No |
 | Thru 89 | Reserved | Reserved for Future Management VMs/Services | | |
 | 90 | Reserved | User Deployed 3rd Party Appliances | | |
 | Thru 100 | Reserved | User Deployed 3rd Party Appliances | | |
@@ -588,6 +590,16 @@ Set ```Deploy.Setting.DeployVCFWorkloadDomain``` to ```true``` to also deploy a 
 The vCenter Server and the NSX Managers of the workload domain run on the hosts of the management domain, so those need enough free memory for them.  The name of the workload domain and its network pool are in ```Nested_VCFInstaller.Deploy.WorkloadDomain```.
 
 If the deployment fails, SDDC Manager retries it up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfWorkloadDomain.yml``` again to continue.
+
+#### NSX Edge Cluster
+Set ```Deploy.Setting.DeployVCFEdgeCluster``` to ```true``` to also deploy two NSX Edge nodes, a Tier-0 gateway, and a Tier-1 gateway.  They are deployed in the workload domain, or in the management domain if there is no workload domain.  ```playbooks/DeployVcfEdgeCluster.yml``` does this, and can be run again to continue a deployment that failed.  VCF needs two nodes, so this is the same for ```Simple``` and ```HA```.
+
+The Tier-0 gateway peers with the Pod router using BGP, on the two NSX Edge uplink networks, and advertises the connected networks.  This requires ```Nested_Router.Protocol``` to be ```BGP``` or ```BOTH```.  The setting also changes the Pod router, so choose it before you deploy the Pod:
+* The router uses a BGP password for the NSX Edge nodes, because VCF requires one.
+* The NSX Edge nodes use the RTEP network for their tunnel endpoints, because VCF requires a different VLAN than for the hosts.
+* The MTU of the two NSX Edge uplink networks and of the RTEP network is 9000 instead of 1500.
+
+The size of the nodes and the other settings are in ```Nested_VCFInstaller.Deploy.EdgeCluster```.  VCF 9.0.0 and 9.0.1 may need the workaround in Broadcom KB 424034 before the NSX Edge nodes can be deployed.
 
 ### DNS Record Creation (v8)
 SDDC.Lab now allows users to automate the creation of additional DNS A, AAAA, and PTR records as part of a pod deployment.  A new ```DNS_Records``` section was added to the ```config_sample.yml``` file to support this feature.  Both IPv4 and IPv6 are supported.  If multiple IP addresses are listed in the ```Addresses``` list, then the first IPv4 and IPv6 address listed is used to create the IPv4 'A' and IPv6 'AAAA' DNS records, respectively.  DNS 'PTR' records are created for all IP addresses.  When SDDC.Lab pods are removed using the ```Undeploy.yml``` playbook, all DNS records are cleaned up.

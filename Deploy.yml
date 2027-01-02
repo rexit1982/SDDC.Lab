@@ -339,7 +339,15 @@
     - Deploy.Setting.DeployVCF
     - Deploy.Setting.DeployVCFWorkloadDomain
     - not Deploy.Setting.DeployESXiOnly
-    
+
+# Deploy VCF NSX Edge cluster (Nested)
+- ansible.builtin.import_playbook: playbooks/DeployVcfEdgeCluster.yml
+  when:
+    - Deploy.Product.VCFInstaller.Deploy
+    - Deploy.Setting.DeployVCF
+    - Deploy.Setting.DeployVCFEdgeCluster
+    - not Deploy.Setting.DeployESXiOnly
+
 # Deploy SSPI (Nested)
 - ansible.builtin.import_playbook: playbooks/DeploySSPI.yml
   when: 

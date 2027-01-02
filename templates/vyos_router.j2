@@ -153,6 +153,9 @@ set protocols bgp neighbor {{ Router.IPv6.Address }} address-family ipv6-unicast
 {% if Deploy.Setting.IPv4 -%}
 set protocols bgp neighbor {{ NSXEdge.IPv4.Address }} description {{ NSXEdge.Name }}
 set protocols bgp neighbor {{ NSXEdge.IPv4.Address }} remote-as {{ NSXEdge.ASN }}
+{% if NSXEdge.Password | default('', true) -%}
+set protocols bgp neighbor {{ NSXEdge.IPv4.Address }} password '{{ NSXEdge.Password }}'
+{% endif -%}{# NSXEdge.Password #}
 set protocols bgp neighbor {{ NSXEdge.IPv4.Address }} address-family ipv4-unicast {% if NSXEdge.SendDefault %}default-originate{% endif %}
 
 {% if Nested_Router.BFD.Enabled -%}

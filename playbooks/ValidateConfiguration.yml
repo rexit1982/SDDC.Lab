@@ -1270,6 +1270,67 @@
         - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
 
 ##
+## Verify a VCF NSX Edge cluster can be deployed
+##
+    - name: Verify a VCF NSX Edge cluster can be deployed
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: The NSX Edge cluster requires VCF, and a Pod router which uses BGP over IPv4.  Set DeployVCF to true, WorkflowType
+                   to VCF, IPv4 to true, and Nested_Router.Protocol to BGP or BOTH, or set DeployVCFEdgeCluster to false.
+
+            Deploy.Setting.DeployVCF: {{ Deploy.Setting.DeployVCF }}
+            Deploy.Setting.IPv4: {{ Deploy.Setting.IPv4 }}
+            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
+            Nested_Router.Protocol: {{ Nested_Router.Protocol }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCFEdgeCluster
+        - not Deploy.Setting.DeployESXiOnly
+        - not Deploy.Setting.DeployVCF or not Deploy.Setting.IPv4 or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF' or Nested_Router.Protocol not in ['BGP', 'BOTH']
+
+    - name: Set flag if issue found - Verify a VCF NSX Edge cluster can be deployed
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCFEdgeCluster
+        - not Deploy.Setting.DeployESXiOnly
+        - not Deploy.Setting.DeployVCF or not Deploy.Setting.IPv4 or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF' or Nested_Router.Protocol not in ['BGP', 'BOTH']
+
+##
+## Verify the Pod router peers with the VCF NSX Edge nodes
+##
+    - name: Verify the Pod router peers with the VCF NSX Edge nodes
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: Nested_Router.BGP.Neighbor.NSXEdges does not match the NSX Edge nodes of VCF.  The router needs a neighbor for
+                   each of the four uplink addresses, with the same ASN and password as Nested_VCFInstaller.Deploy.EdgeCluster.BGP.
+
+            Matching neighbors: {{ (Nested_Router.BGP.Neighbor.NSXEdges | selectattr('IPv4.Address', 'in', [Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink2, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink2]) | selectattr('Password', 'defined') | selectattr('Password', 'equalto', Nested_VCFInstaller.Deploy.EdgeCluster.BGP.Password) | selectattr('ASN', 'in', [Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | string, Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | int]) | list | length) }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - Deploy.Setting.DeployVCFEdgeCluster
+        - not Deploy.Setting.DeployESXiOnly
+        - (Nested_Router.BGP.Neighbor.NSXEdges | selectattr('IPv4.Address', 'in', [Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink2, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink2]) | selectattr('Password', 'defined') | selectattr('Password', 'equalto', Nested_VCFInstaller.Deploy.EdgeCluster.BGP.Password) | selectattr('ASN', 'in', [Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | string, Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | int]) | list | length) != 4
+
+    - name: Set flag if issue found - Verify the Pod router peers with the VCF NSX Edge nodes
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - Deploy.Setting.DeployVCFEdgeCluster
+        - not Deploy.Setting.DeployESXiOnly
+        - (Nested_Router.BGP.Neighbor.NSXEdges | selectattr('IPv4.Address', 'in', [Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink2, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink2]) | selectattr('Password', 'defined') | selectattr('Password', 'equalto', Nested_VCFInstaller.Deploy.EdgeCluster.BGP.Password) | selectattr('ASN', 'in', [Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | string, Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | int]) | list | length) != 4
+
+##
 ## Verify exactly one VCF Installer depot is configured
 ##
     - name: Verify exactly one VCF Installer depot is configured
