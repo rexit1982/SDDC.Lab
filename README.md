@@ -66,6 +66,7 @@ The following are the requirements for successful Pod deployments:
 * A physical ESXi host running version 6.7 or higher.
 * A virtual machine with Ubuntu 24.04 or later (used as the Ansible controller). Ansible 14 requires Python 3.12 or later.
 * The default deployment settings require DNS name resolution. You can leverage an existing DNS server, but it must be configured with the required forward and reverse zones and support dynamic updates.
+* The Ansible controller must be able to resolve the names of the Pods.  If you use the DNS server that SDDC.Lab deploys, configure your existing DNS server to forward the domain in ```Common.DNS.Domain``` (```sddc.lab``` by default) to it.
 * Access to VMware product installation media.
 * For deploying NSX-T you will need an NSX-T license (Check out [VMUG Advantage](https://www.vmug.com/membership/vmug-advantage-membership) or the [NSX-T Product Evaluation Center](https://my.vmware.com/web/vmware/evalcenter?p=nsx-t-eval)).
 * If IPv6 deployment is enabled (Deploy.Setting.IPv6 = True):
