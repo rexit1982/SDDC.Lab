@@ -1259,7 +1259,7 @@
         - item.Deploy
         - Deploy.Product.NSXT.LocalManager.Deploy
         - SingleTag is defined
-        - Deploy.Setting.DeployESXiOnly == false
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 

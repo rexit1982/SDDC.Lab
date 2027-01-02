@@ -64,10 +64,30 @@ Pod:
 
 Deploy:
   Product:
+    Type: Classic                                         # Type - What this Pod is:
+                                                          # VCF      = VMware Cloud Foundation 9, deployed by the VCF Installer.
+                                                          # VVF      = VMware vSphere Foundation 9, deployed by the VCF Installer.  It has no NSX, SDDC Manager, or VCF Automation.
+                                                          # Classic  = vCenter Server, and the products that are selected under "Classic" below.
+                                                          # ESXiOnly = Nested ESXi hosts only.
+
+    ## Every type
     DNSServer:
       Deploy: false                                       # DNSServer - Deploy a pre-configured DNS/NTP server as part of the Pod deployment. This DNS/NTP server is not Pod specific and can serve multiple Pods.
     Router:
       Deploy: true                                        # Router - Deploy a Pod-Router as part of the Pod deployment (recommended).
+
+    ## VCF and VVF.  The other types ignore these settings.
+    VCF:
+      DeploymentModel: Simple                             # Simple = One node for each component (at least 3 management hosts)
+                                                          # HA     = Several nodes for NSX and VCF Operations (at least 4 management hosts)
+      Automation:
+        Deploy: false                                     # Automation - Deploy VCF Automation.  VVF ignores this.  Version 9.1 requires a management host with at least 24 CPUs and 128 GB (131072) of memory.  See HardwareSettings of the Hosts in Nested_VCFInstaller.
+      WorkloadDomain:
+        Deploy: false                                     # WorkloadDomain - Deploy a workload domain after the management domain.  VVF ignores this.
+      EdgeCluster:
+        Deploy: false                                     # EdgeCluster - Deploy two NSX Edge nodes which peer with the Pod router using BGP.  They are deployed in the workload domain, or in the management domain if there is no workload domain.  VVF ignores this.
+
+    ## Classic.  VCF and VVF ignore these settings, and always deploy the VCF Installer.
     vRLI:
       Deploy: true                                        # vRLI - Deploy vRealize Log Insight as part of the Pod deployment.
     ALB:
@@ -75,11 +95,11 @@ Deploy:
     Replication:
       Deploy: false                                       # Replication - Deploy a vSphere Replication Appliance as part of the Pod deployment.
     CloudBuilder:
-      Deploy: false                                       # Cloud Builder - Deploy a Cloud Builder Appliance to the pod (usually only for the first pod or standalone, look for DeployESXiOnly to build out new VCF instances).
+      Deploy: false                                       # Cloud Builder - Deploy a Cloud Builder Appliance to the pod (usually only for the first pod or standalone, look for the ESXiOnly type to build out new VCF instances).
     SDDCManager:
-      Deploy: false                                       # SDDC Manager - Deploy a SDDC Manager Appliance to the pod (usually only for the first pod or standalone, look for DeployESXiOnly to build out new WLDs).
+      Deploy: false                                       # SDDC Manager - Deploy a SDDC Manager Appliance to the pod (usually only for the first pod or standalone, look for the ESXiOnly type to build out new WLDs).
     VCFInstaller:
-      Deploy: false                                       # VCF Installer - Deploy a VCF Installer Appliance to the pod (usually only for the first pod or standalone, look for DeployESXiOnly to build out new WLDs).
+      Deploy: false                                       # VCF Installer - Deploy a VCF Installer Appliance to the pod (usually only for the first pod or standalone, look for the ESXiOnly type to build out new WLDs).
     SSPI:
       Deploy: false                                       # SSPI Appliance - Deploy a SSPI Appliance to the pod to be consumed with NSX-T 4.2+.
     VCFImportTool:
@@ -109,12 +129,6 @@ Deploy:
     UseNFS: false                                         # UseNFS - Set to "True" if you want to connect an existing NFS datastore to the nested ESXi hosts. NFS datastore details are configured the under "Common.NFS" section.
     UseDNS: true                                          # UseDNS - Use DNS name resolution within the Pod (recommended). This requires that either "Deploy.Product.DNSServer.Deploy" is set to "True" (recommended) or that a pre-existing, pre-configured DNS server is available.
     EnableSSH: true                                       # EnableSSH - Allow SSH access to the deployed components.
-    DeployESXiOnly: false                                 # DeployESXiOnly - Set to "True" if you want to deploy a Pod with a router, the optional DNS server, and ESXi Hosts only.
-    DeployVCF: false                                      # DeployVCF - Set to "true" if you want to deploy a Pod with a router, the optional DNS server, and a VCF instance
-    VCFDeploymentModel: Simple                            # Simple = One node for each component (at least 3 management hosts)
-                                                          # HA     = Several nodes for NSX and VCF Operations (at least 4 management hosts)
-    DeployVCFWorkloadDomain: false                        # DeployVCFWorkloadDomain - Set to "true" if you want to deploy a VCF workload domain after the management domain.  Requires "DeployVCF".
-    DeployVCFEdgeCluster: false                           # DeployVCFEdgeCluster - Set to "true" if you want to deploy two NSX Edge nodes which peer with the Pod router using BGP.  They are deployed in the workload domain, or in the management domain if there is no workload domain.  Requires "DeployVCF".
   Software:
     Options:
       UseLocalInstaller: true
@@ -505,7 +519,7 @@ Net:
       Network: "{{ Pod.BaseNetwork.IPv6 }}{{ '%02x'|format(Pod.Number+5|int) }}"
   NSXEdgeUplink1:
     VLAN: "{{ Pod.Number + 6 + Pod.VLANOffset }}"
-    MTU: "{{ 9000 if Deploy.Setting.DeployVCFEdgeCluster else 1500 }}"
+    MTU: "{{ 9000 if Deploy.Product.VCF.EdgeCluster.Deploy else 1500 }}"
     Description: "NSX Edge Uplink #1"
     IPv4:
       Prefix: 24
@@ -515,7 +529,7 @@ Net:
       Network: "{{ Pod.BaseNetwork.IPv6 }}{{ '%02x'|format(Pod.Number+6|int) }}"
   NSXEdgeUplink2:
     VLAN: "{{ Pod.Number + 7 + Pod.VLANOffset }}"
-    MTU: "{{ 9000 if Deploy.Setting.DeployVCFEdgeCluster else 1500 }}"
+    MTU: "{{ 9000 if Deploy.Product.VCF.EdgeCluster.Deploy else 1500 }}"
     Description: "NSX Edge Uplink #2"
     IPv4:
       Prefix: 24
@@ -525,7 +539,7 @@ Net:
       Network: "{{ Pod.BaseNetwork.IPv6 }}{{ '%02x'|format(Pod.Number+7|int) }}"
   RTEP:
     VLAN: "{{ Pod.Number + 8 + Pod.VLANOffset }}"
-    MTU: "{{ 9000 if Deploy.Setting.DeployVCFEdgeCluster else 1500 }}"
+    MTU: "{{ 9000 if Deploy.Product.VCF.EdgeCluster.Deploy else 1500 }}"
     Description: RTEP Transport
     IPv4:
       Prefix: 24
@@ -692,7 +706,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-01-1"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.2"
           IPv6:
@@ -700,7 +714,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-01-2"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.2"
           IPv6:
@@ -708,7 +722,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-02-1"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.3"
           IPv6:
@@ -716,7 +730,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-02-2"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.3"
           IPv6:
@@ -1009,11 +1023,9 @@ Nested_VCFInstaller:
 
   BinaryManagement:                                       # The VCF Installer provides the list of binaries which belong to the VCF release
     ReleaseVersion: "{{ Deploy.Software.VCFInstaller.Version }}.0"
-    Exclude: []                                           # Optional names of other components not to download.  A component used by the VCF deployment is required.  VCF Automation (VRA) is skipped automatically if IncludeVCFAutomation is false.
+    Exclude: []                                           # Optional names of other components not to download.  A component used by the VCF deployment is required.  VCF Automation (VRA) is skipped automatically if Deploy.Product.VCF.Automation.Deploy is false.
 
   Deploy:
-    WorkflowType: VCF                                       # VCF (VMware Cloud Foundation) or VVF (VMware vSphere Foundation, which has no NSX, SDDC Manager, or VCF Automation)
-    IncludeVCFAutomation: false                             # VCF Automation 9.1 requires a management host with at least 24 CPUs and 128 GB (131072) of memory.  See HardwareSettings of the Hosts below.
     IgnoreValidationErrors: false                           # Set to true to deploy even if the VCF Installer reports validation errors
     RetryAttempts: 2                                        # Number of times a failed VCF deployment is retried automatically
     General:
@@ -1025,7 +1037,7 @@ Nested_VCFInstaller:
         Domain:  "{{ Common.DNS.Domain }}"
       NTP:
         Server:  "{{ Common.NTP.Server1.IPv4 }}"
-    WorkloadDomain:                                         # Used when Deploy.Setting.DeployVCFWorkloadDomain is true
+    WorkloadDomain:                                         # Used when Deploy.Product.VCF.WorkloadDomain.Deploy is true
       Name: workload-domain
       ClusterImage: Management-Domain-ESXi-Personality      # vLCM image in SDDC Manager.  If there is only one image, that one is used.
       NetworkPool:                                          # The addresses must not overlap with those of the management domain (see Network below)
@@ -1044,7 +1056,7 @@ Nested_VCFInstaller:
           MTU:            "{{ Net.vSAN.MTU }}"
           StartIPAddress: "{{ Net.vSAN.IPv4.Network }}.171"
           EndIPAddress:   "{{ Net.vSAN.IPv4.Network }}.178"
-    EdgeCluster:                                            # Used when Deploy.Setting.DeployVCFEdgeCluster is true
+    EdgeCluster:                                            # Used when Deploy.Product.VCF.EdgeCluster.Deploy is true
       Name: "{{ SiteCode }}-vcf-edge-cluster"
       FormFactor: MEDIUM                                    # SMALL, MEDIUM, LARGE, or XLARGE.  Supervisor and VCF Automation need at least LARGE.
       HA_Mode: ACTIVE_STANDBY                               # ACTIVE_ACTIVE or ACTIVE_STANDBY
@@ -1086,7 +1098,7 @@ Nested_VCFInstaller:
             FQDN: "{{ SiteCode }}-vcf-operations.{{ Common.DNS.Domain }}"
             VMName: "{{ SiteCode }}-vcf-operations"
             Deployment:
-              Size:  "{{ 'small' if Deploy.Setting.VCFDeploymentModel == 'HA' else 'xsmall' }}"
+              Size:  "{{ 'small' if Deploy.Product.VCF.DeploymentModel == 'HA' else 'xsmall' }}"
             Address:
               IPv4:
                 Address: "{{ Net.Management.IPv4.Network }}.51"
@@ -1129,7 +1141,7 @@ Nested_VCFInstaller:
             FQDN: "{{ SiteCode }}-vcf-automation.{{ Common.DNS.Domain }}"
             VMName: "{{ SiteCode }}-vcf-automation"
             Deployment:
-              Size:  "{{ 'medium' if Deploy.Setting.VCFDeploymentModel == 'HA' else 'small' }}"      # Used by VCF 9.1
+              Size:  "{{ 'medium' if Deploy.Product.VCF.DeploymentModel == 'HA' else 'small' }}"      # Used by VCF 9.1
             Address:
               IPv4:
                 Address: "{{ Net.Management.IPv4.Network }}.54"
@@ -1235,7 +1247,7 @@ Nested_VCFInstaller:
             FQDN: "{{ SiteCode }}-vcf-runtime.{{ Common.DNS.Domain }}"
             VMName: "{{ SiteCode }}-vcf-runtime"
             Deployment:
-              Size:  "{{ 'small_ha' if Deploy.Setting.VCFDeploymentModel == 'HA' else 'small' }}"
+              Size:  "{{ 'small_ha' if Deploy.Product.VCF.DeploymentModel == 'HA' else 'small' }}"
             Address:
               IPv4:
                 Address: "{{ Net.Management.IPv4.Network }}.61"
@@ -1299,7 +1311,7 @@ Nested_VCFInstaller:
                 Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(66) }}"
 
       ##
-      ## Additional nodes.  They are deployed when Deploy.Setting.VCFDeploymentModel is HA.
+      ## Additional nodes.  They are deployed when Deploy.Product.VCF.DeploymentModel is HA.
       ##
       NSXNode2:
         Component:
@@ -1335,8 +1347,8 @@ Nested_VCFInstaller:
         Datastore: "{{ SiteCode }}-mgmt-cluster1-ds-vsan01"
 
       ##
-      ## Workload domain.  It is deployed when Deploy.Setting.DeployVCFWorkloadDomain is true.  Nodes 2 and 3 of NSX are deployed
-      ## when Deploy.Setting.VCFDeploymentModel is HA.  These appliances run on the hosts of the management domain.
+      ## Workload domain.  It is deployed when Deploy.Product.VCF.WorkloadDomain.Deploy is true.  Nodes 2 and 3 of NSX are deployed
+      ## when Deploy.Product.VCF.DeploymentModel is HA.  These appliances run on the hosts of the management domain.
       ##
       WorkloadvCenter:
         Credential:
@@ -1416,7 +1428,7 @@ Nested_VCFInstaller:
         Datastore: "{{ SiteCode }}-wld-cluster1-ds-vsan01"
 
       ##
-      ## NSX Edge nodes.  They are deployed when Deploy.Setting.DeployVCFEdgeCluster is true.
+      ## NSX Edge nodes.  They are deployed when Deploy.Product.VCF.EdgeCluster.Deploy is true.
       ##
       EdgeNode1:
         Component:
@@ -1571,7 +1583,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-5"
           FQDN: "{{ SiteCode }}-vcf-esx-5.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain }}"
+          Deploy: "{{ Deploy.Product.VCF.WorkloadDomain.Deploy }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
@@ -1601,7 +1613,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-6"
           FQDN: "{{ SiteCode }}-vcf-esx-6.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain }}"
+          Deploy: "{{ Deploy.Product.VCF.WorkloadDomain.Deploy }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
@@ -1631,7 +1643,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-7"
           FQDN: "{{ SiteCode }}-vcf-esx-7.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain }}"
+          Deploy: "{{ Deploy.Product.VCF.WorkloadDomain.Deploy }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
@@ -1661,7 +1673,7 @@ Nested_VCFInstaller:
         - VMName: "{{ SiteCode }}-vcf-esx-8"
           FQDN: "{{ SiteCode }}-vcf-esx-8.{{ Common.DNS.Domain }}"
           VCFDomain: workload
-          Deploy: "{{ Deploy.Setting.DeployVCFWorkloadDomain and Deploy.Setting.VCFDeploymentModel == 'HA' }}"
+          Deploy: "{{ Deploy.Product.VCF.WorkloadDomain.Deploy and Deploy.Product.VCF.DeploymentModel == 'HA' }}"
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"

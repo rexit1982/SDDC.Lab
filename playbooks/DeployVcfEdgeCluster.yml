@@ -9,8 +9,8 @@
   vars:
     local_sddcmanager: "{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}"
     local_edge: "{{ Nested_VCFInstaller.Deploy.EdgeCluster }}"
-    local_compute: "{{ Nested_VCFInstaller.Deploy.Product.WorkloadvCenter.Cluster if Deploy.Setting.DeployVCFWorkloadDomain else Nested_VCFInstaller.Deploy.Product.vCenter.Cluster }}"
-    local_nsx: "{{ Nested_VCFInstaller.Deploy.Product.WorkloadNSX if Deploy.Setting.DeployVCFWorkloadDomain else Nested_VCFInstaller.Deploy.Product.NSX }}"
+    local_compute: "{{ Nested_VCFInstaller.Deploy.Product.WorkloadvCenter.Cluster if Deploy.Product.VCF.WorkloadDomain.Deploy else Nested_VCFInstaller.Deploy.Product.vCenter.Cluster }}"
+    local_nsx: "{{ Nested_VCFInstaller.Deploy.Product.WorkloadNSX if Deploy.Product.VCF.WorkloadDomain.Deploy else Nested_VCFInstaller.Deploy.Product.NSX }}"
   tasks:
     - name: DeployVcfEdgeCluster_Playbook
       ansible.builtin.debug:
@@ -50,7 +50,7 @@
 
     - name: Exit Ansible playbook if no NSX Edge cluster is to be deployed
       ansible.builtin.meta: end_play
-      when: not (Deploy.Setting.DeployVCF and Deploy.Setting.DeployVCFEdgeCluster)
+      when: not Deploy.Product.VCF.EdgeCluster.Deploy
 
     - name: Look for an existing NSX Edge cluster
       block:

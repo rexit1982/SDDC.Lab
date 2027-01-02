@@ -535,11 +535,12 @@ SDDC.Lab can deploy a VCF 9 management domain inside a Pod.  To do so, change th
 
 | Setting | Value |
 |---------|-------|
-| ```Deploy.Setting.DeployVCF``` | ```true``` |
-| ```Deploy.Product.VCFInstaller.Deploy``` | ```true``` |
+| ```Deploy.Product.Type``` | ```VCF``` or ```VVF``` |
 | ```Deploy.Software.VCFInstaller.Version``` | ```'9.0.0'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
 | ```Deploy.Software.ESXi.Version``` | ```'9.00'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
 | ```Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure``` | ```true``` for your own offline depot, or ```false``` for the online depot of Broadcom |
+
+```VCF``` and ```VVF``` use ```Deploy.Product.DNSServer```, ```Deploy.Product.Router```, and the settings in ```Deploy.Product.VCF```.  They always deploy the VCF Installer, and ignore the products for the ```Classic``` type (vRLI, ALB, Replication, CloudBuilder, SDDCManager, SSPI, VCFImportTool, and NSXT), so you do not have to turn those off.
 
 If you use the online depot:
 * VCF 9.0: Enter your Broadcom download token in ```software.yml```.
@@ -549,7 +550,7 @@ If you use an offline depot, set ```OfflineDepot.URL``` to its web server, such 
 
 ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
-```Deploy.Setting.VCFDeploymentModel``` selects the size of the management domain:
+```Deploy.Product.VCF.DeploymentModel``` selects the size of the management domain:
 
 | Component | ```Simple``` | ```HA``` |
 |-----------|--------|----|
@@ -560,7 +561,7 @@ If you use an offline depot, set ```OfflineDepot.URL``` to its web server, such 
 | VCF Automation 9.1 (if included) | small, 5 addresses | medium, 5 addresses |
 | VCF 9.1 services runtime | small | small_ha |
 
-Set ```Nested_VCFInstaller.Deploy.WorkflowType``` to ```VVF``` to deploy VMware vSphere Foundation (VVF) instead of VCF.  It has the vCenter Server and VCF Operations, and with version 9.1 also the license server and the services runtime.  It does not have NSX, SDDC Manager, VCF Automation, the VCF Operations collector, the identity broker, or Salt.  Everything else is configured as for VCF, and the deployment models have this effect:
+The type ```VVF``` deploys VMware vSphere Foundation (VVF) instead of VCF.  It has the vCenter Server and VCF Operations, and with version 9.1 also the license server and the services runtime.  It does not have NSX, SDDC Manager, VCF Automation, the VCF Operations collector, the identity broker, or Salt.  Everything else is configured as for VCF, and the deployment models have this effect:
 
 | Component | ```Simple``` | ```HA``` |
 |-----------|--------|----|
@@ -576,10 +577,10 @@ VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory.  If you include 
 
 Before the deployment starts, the VCF Installer calculates the required resources and validates the configuration.  ```playbooks/DeployVcfFleet.yml``` displays the result, and stops if the validation fails.  Set ```Nested_VCFInstaller.Deploy.IgnoreValidationErrors``` to ```true``` to deploy anyway.  The playbook then follows the deployment until it is finished.  A failed deployment is retried up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfFleet.yml``` again to continue.
 
-SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  VCF Automation is skipped if ```Nested_VCFInstaller.Deploy.IncludeVCFAutomation``` is ```false```, and its files are then not needed on an offline depot (check the depot with ```--exclude VRA```).  To skip another component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
+SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  VCF Automation is skipped if ```Deploy.Product.VCF.Automation.Deploy``` is ```false```, and its files are then not needed on an offline depot (check the depot with ```--exclude VRA```).  To skip another component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
 
 #### Workload Domain
-Set ```Deploy.Setting.DeployVCFWorkloadDomain``` to ```true``` to also deploy a workload domain.  It requires VCF, and does not work with VVF.  After the management domain is finished, ```playbooks/DeployVcfWorkloadDomain.yml``` creates a network pool, commissions the hosts, validates the configuration, and deploys the workload domain with its own vCenter Server, NSX, and SSO domain:
+Set ```Deploy.Product.VCF.WorkloadDomain.Deploy``` to ```true``` to also deploy a workload domain.  VVF ignores this setting.  After the management domain is finished, ```playbooks/DeployVcfWorkloadDomain.yml``` creates a network pool, commissions the hosts, validates the configuration, and deploys the workload domain with its own vCenter Server, NSX, and SSO domain:
 
 | Component | ```Simple``` | ```HA``` |
 |-----------|--------|----|
@@ -592,7 +593,7 @@ The vCenter Server and the NSX Managers of the workload domain run on the hosts 
 If the deployment fails, SDDC Manager retries it up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfWorkloadDomain.yml``` again to continue.
 
 #### NSX Edge Cluster
-Set ```Deploy.Setting.DeployVCFEdgeCluster``` to ```true``` to also deploy two NSX Edge nodes, a Tier-0 gateway, and a Tier-1 gateway.  They are deployed in the workload domain, or in the management domain if there is no workload domain.  ```playbooks/DeployVcfEdgeCluster.yml``` does this, and can be run again to continue a deployment that failed.  VCF needs two nodes, so this is the same for ```Simple``` and ```HA```.
+Set ```Deploy.Product.VCF.EdgeCluster.Deploy``` to ```true``` to also deploy two NSX Edge nodes, a Tier-0 gateway, and a Tier-1 gateway.  They are deployed in the workload domain, or in the management domain if there is no workload domain.  ```playbooks/DeployVcfEdgeCluster.yml``` does this, and can be run again to continue a deployment that failed.  VCF needs two nodes, so this is the same for ```Simple``` and ```HA```.
 
 The Tier-0 gateway peers with the Pod router using BGP, on the two NSX Edge uplink networks, and advertises the connected networks.  This requires ```Nested_Router.Protocol``` to be ```BGP``` or ```BOTH```.  The setting also changes the Pod router, so choose it before you deploy the Pod:
 * The router uses a BGP password for the NSX Edge nodes, because VCF requires one.

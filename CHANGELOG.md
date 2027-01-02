@@ -3312,9 +3312,11 @@
   - ```software_sample.yml```: Added newer releases of vCenter Server, ESXi, NSX, Log Insight, NSX Advanced Load Balancer, vSphere Replication, Cloud Builder, SDDC Manager, SSPI, and the VCF Import Tool.  None of them have been tested with a deployment.
   - ```software_sample.yml```: Corrected the SDDC Manager 5.2.1 file name, which was entered as the URL, and the version of NSX Advanced Load Balancer 31.1.1.
   - ```templates_sample.yml```: Added the new vCenter Server and ESXi versions, along with 8.00U3E, which was missing.
-  - ```config_sample.yml```: ```DeployVCF``` now defaults to ```false```, because the sample selects ESXi 8 and does not deploy the VCF Installer.
+  - ```config_sample.yml```: ```Deploy.Product.Type``` now selects what a Pod is (```VCF```, ```VVF```, ```Classic```, or ```ESXiOnly```).  It replaces ```Deploy.Setting.DeployVCF```, ```Deploy.Setting.DeployESXiOnly```, and ```Nested_VCFInstaller.Deploy.WorkflowType```.  The sample defaults to ```Classic```.
+  - ```playbooks/CreatePodConfig.yml```: ```VCF``` and ```VVF``` always deploy the VCF Installer, and ignore the other products in ```Deploy.Product``` except ```DNSServer``` and ```Router```.  The playbook stops if ```Deploy.Product.Type``` is not valid, and lists the settings which have moved.
+  - ```config_sample.yml```: ```IncludeVCFAutomation``` moved from ```Nested_VCFInstaller.Deploy``` to ```Deploy.Product.VCF.Automation.Deploy```.
   - ```config_sample.yml```: Corrected the VCF Installer address used when ```UseDNS``` is ```false```.
-  - ```playbooks/ValidateConfiguration.yml```: Added checks for VCF deployments: VCF Installer enabled, ESX 9 or later, and exactly one depot configured.
+  - ```playbooks/ValidateConfiguration.yml```: Added checks for VCF deployments: ESX 9 or later, and exactly one depot configured.
   - ```playbooks/ConfigureVcfInstaller.yml```: The playbook now also waits for an offline depot to connect.
   - ```playbooks/DeployVcfFleet.yml```: The playbook now also waits for binaries from an offline depot, stops if a download fails, and logs in again during long waits.
   - ```playbooks/UpdateDNS.yml``` and ```playbooks/CleanupDNS.yml```: Corrected the variable used for the IPv6 PTR records of VCF clusters.
@@ -3324,7 +3326,7 @@
   - ```templates_sample.yml```: Added ESX 9.1.2.
   - ```playbooks/Include_Tasks_GetVcfBinaries.yml```: New file which asks the VCF Installer for the binaries of the selected VCF release.
   - ```config_sample.yml```: Replaced the fixed bundle IDs in ```Nested_VCFInstaller.BinaryManagement``` with ```ReleaseVersion``` and ```Exclude```.
-  - ```config_sample.yml``` and ```templates/Pod_Config.j2```: Added ```Deploy.Setting.VCFDeploymentModel``` to deploy a VCF management domain as ```Simple``` or ```HA```.
+  - ```config_sample.yml``` and ```templates/Pod_Config.j2```: Added ```Deploy.Product.VCF.DeploymentModel``` to deploy a VCF management domain as ```Simple``` or ```HA```.
   - ```config_sample.yml```: Added the names and addresses of the VCF 9.1 services and of the additional HA nodes.  This uses .30 to .49, .61 to .69, and .75 to .77 on the Management network.
   - ```templates/VCF_v9.0.0.0.j2```: Added the additional nodes for the ```HA``` deployment model.
   - ```playbooks/ValidateConfiguration.yml```: Added checks for the VCF deployment model and the number of management hosts.
@@ -3332,7 +3334,7 @@
   - ```playbooks/ConfigureVcfInstaller.yml```: Added the online depot login of VCF 9.1, which uses an activation code instead of a download token.
   - ```playbooks/ConfigureVcfInstaller.yml```: Added support for an offline depot without a login (see ```OfflineDepot.URL```), and a check that the offline depot contains the VCF binaries.
   - ```config_sample.yml```: Simplified ```Nested_VCFInstaller.DepotSettings```.  ```OfflineDepot.Configure``` selects the offline (```true```) or online (```false```) depot, and ```OfflineDepot.URL``` replaces ```FQDN``` and ```Port```.  ```OnlineDepot``` was removed.
-  - ```playbooks/Include_Tasks_GetVcfBinaries.yml```: The VCF Automation binaries are no longer downloaded if ```IncludeVCFAutomation``` is ```false```.
+  - ```playbooks/Include_Tasks_GetVcfBinaries.yml```: The VCF Automation binaries are no longer downloaded if ```Deploy.Product.VCF.Automation.Deploy``` is ```false```.
   - ```utils/Util_VcfOfflineDepot.py```: New script which checks an offline depot for missing files, and copies files which were downloaded by hand to the correct directories.
   - ```playbooks/ValidateConfiguration.yml```: Added a check for offline depot names which VCF 9.1.1 and later do not accept.
   - ```templates/ESX_v9.x.x_Kickstart.j2```: The Nested vSAN ESA Hardware Mock VIB is no longer installed for VCF 9.1.1 and later.
@@ -3342,10 +3344,10 @@
     - ```playbooks/Include_Tasks_ValidateVcfSpec.yml```
     - ```playbooks/Include_Tasks_WaitForVcfFleet.yml```
     - ```playbooks/Include_Tasks_RetryVcfFleet.yml```
-  - VMware vSphere Foundation (VVF) can be deployed by setting ```Nested_VCFInstaller.Deploy.WorkflowType``` to ```VVF``` in ```config_sample.yml```.  (NOT YET TESTED with a VCF Installer)
+  - VMware vSphere Foundation (VVF) can be deployed by setting ```Deploy.Product.Type``` to ```VVF``` in ```config_sample.yml```.  (NOT YET TESTED with a VCF Installer)
   - Added ```IgnoreValidationErrors``` and ```RetryAttempts``` to ```Nested_VCFInstaller.Deploy``` in ```config_sample.yml```.
   - ```playbooks/ValidateConfiguration.yml```: Added a check for management hosts which are too small for VCF Automation 9.1.
-  - A VCF workload domain can be deployed by setting ```Deploy.Setting.DeployVCFWorkloadDomain``` to ```true``` in ```config_sample.yml```.  (NOT YET TESTED with an SDDC Manager)
+  - A VCF workload domain can be deployed by setting ```Deploy.Product.VCF.WorkloadDomain.Deploy``` to ```true``` in ```config_sample.yml```.  (NOT YET TESTED with an SDDC Manager)
   - ```config_sample.yml```: Added the names and addresses of the workload domain.  This uses .70 to .74 on the Management network, .171 to .178 on the vMotion and vSAN networks, and .100 to .189 on the Transport network.
   - ```templates/Pod_Config.j2```: The ```Deploy``` setting of a VCF host can now be a variable or an expression.
   - ```playbooks/ValidateConfiguration.yml```: Added checks for the workload domain and its number of hosts.
@@ -3358,7 +3360,7 @@
     - ```templates/VCF_WorkloadDomain.j2```
     - ```templates/VCF_WorkloadDomain_Hosts.j2```
     - ```templates/VCF_WorkloadDomain_NetworkPool.j2```
-  - An NSX Edge cluster which peers with the Pod router using BGP can be deployed in VCF by setting ```Deploy.Setting.DeployVCFEdgeCluster``` to ```true``` in ```config_sample.yml```.  (NOT YET TESTED with an SDDC Manager)
+  - An NSX Edge cluster which peers with the Pod router using BGP can be deployed in VCF by setting ```Deploy.Product.VCF.EdgeCluster.Deploy``` to ```true``` in ```config_sample.yml```.  (NOT YET TESTED with an SDDC Manager)
   - ```config_sample.yml```: Added the names and addresses of the NSX Edge nodes.  This uses .78 and .79 on the Management network, and .11 to .14 on the RTEP network.  The MTU of the RTEP and NSX Edge uplink networks is 9000 if the NSX Edge cluster is deployed.
   - ```config_sample.yml``` and ```templates/vyos_router.j2```: Added an optional BGP password for the NSX Edge neighbors.
   - ```playbooks/ValidateConfiguration.yml```: Added checks for the NSX Edge cluster and the BGP neighbors of the Pod router.

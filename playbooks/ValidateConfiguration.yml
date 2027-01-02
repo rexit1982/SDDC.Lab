@@ -586,7 +586,7 @@
         follow: false
       register: vcenter_installer
       when:
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify vCenter Installer exists
       ansible.builtin.pause:
@@ -601,14 +601,14 @@
           =================================================================================================
       when:
         - vcenter_installer.stat.isreg is not defined or not vcenter_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating vCenter Server installer file
       ansible.builtin.set_fact:
         issuefound: true
       when:
         - vcenter_installer.stat.isreg is not defined or not vcenter_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -624,7 +624,7 @@
       register: vcenter_template
       when:
         - Target.Deployment == "vCenter"
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify vCenter Server Template file exists (vCenter Installation)
       ansible.builtin.pause:
@@ -640,7 +640,7 @@
       when:
         - Target.Deployment == "vCenter"
         - vcenter_template.stat.isreg is not defined or not vcenter_template.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating vCenter Server template file (vCenter Installation)
       ansible.builtin.set_fact:
@@ -648,7 +648,7 @@
       when:
         - Target.Deployment == "vCenter"
         - vcenter_template.stat.isreg is not defined or not vcenter_template.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -664,7 +664,7 @@
       register: vcenter_template
       when:
         - Target.Deployment == "Host"
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify vCenter Server Template file exists (Host Installation)
       ansible.builtin.pause:
@@ -680,7 +680,7 @@
       when:
         - Target.Deployment == "Host"
         - vcenter_template.stat.isreg is not defined or not vcenter_template.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating vCenter Server template file (Host Installation)
       ansible.builtin.set_fact:
@@ -688,7 +688,7 @@
       when:
         - Target.Deployment == "Host"
         - vcenter_template.stat.isreg is not defined or not vcenter_template.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -775,7 +775,7 @@
       when:
         - Deploy.Product.NSXT.Edge.Deploy
         - not Nested_Cluster.Edge.DeployHosts
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if NSX-T Edge cannot be deployed
       ansible.builtin.set_fact:
@@ -783,7 +783,7 @@
       when:
         - Deploy.Product.NSXT.Edge.Deploy
         - not Nested_Cluster.Edge.DeployHosts
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -799,7 +799,7 @@
       register: nsxt_installer
       when:
         - Deploy.Product.NSXT.LocalManager.Deploy
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify NSX-T Installer exists
       ansible.builtin.pause:
@@ -815,7 +815,7 @@
       when:
         - Deploy.Product.NSXT.LocalManager.Deploy
         - nsxt_installer.stat.isreg is not defined or not nsxt_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating NSX-T installer file
       ansible.builtin.set_fact:
@@ -823,7 +823,7 @@
       when:
         - Deploy.Product.NSXT.LocalManager.Deploy
         - nsxt_installer.stat.isreg is not defined or not nsxt_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 ##
 ## Verify vRLI installation files exist
@@ -838,7 +838,7 @@
       register: vrli_installer
       when:
         - Deploy.Product.vRLI.Deploy
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify vRLI Installer exists
       ansible.builtin.pause:
@@ -854,7 +854,7 @@
       when:
         - Deploy.Product.vRLI.Deploy
         - vrli_installer.stat.isreg is not defined or not vrli_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating vRLI installer file
       ansible.builtin.set_fact:
@@ -862,7 +862,7 @@
       when:
         - Deploy.Product.vRLI.Deploy
         - vrli_installer.stat.isreg is not defined or not vrli_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -883,7 +883,7 @@
       when:
         - Deploy.Product.ALB.Deploy
         - not Nested_vCenter.ContentLibrary.Local.Enable
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if NSX ALB cannot be deployed
       ansible.builtin.set_fact:
@@ -891,7 +891,7 @@
       when:
         - Deploy.Product.ALB.Deploy
         - not Nested_vCenter.ContentLibrary.Local.Enable
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -912,7 +912,7 @@
       when:
         - Deploy.Product.ALB.Deploy
         - Deploy.Software.ALB.Password == "PASSWORD_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if NSX ALB cannot be deployed
       ansible.builtin.set_fact:
@@ -920,7 +920,7 @@
       when:
         - Deploy.Product.ALB.Deploy
         - Deploy.Software.ALB.Password == "PASSWORD_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -936,7 +936,7 @@
       register: alb_installer
       when:
         - Deploy.Product.ALB.Deploy
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify NSX ALB Installer exists
       ansible.builtin.pause:
@@ -952,7 +952,7 @@
       when:
         - Deploy.Product.ALB.Deploy
         - alb_installer.stat.isreg is not defined or not alb_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating NSX ALB installer file
       ansible.builtin.set_fact:
@@ -960,7 +960,7 @@
       when:
         - Deploy.Product.ALB.Deploy
         - alb_installer.stat.isreg is not defined or not alb_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 ##
@@ -976,7 +976,7 @@
       register: sddcmanager_installer
       when:
         - Deploy.Product.SDDCManager.Deploy
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify SDDCManager Installer exists
       ansible.builtin.pause:
@@ -992,7 +992,7 @@
       when:
         - Deploy.Product.SDDCManager.Deploy
         - sddcmanager_installer.stat.isreg is not defined or not sddcmanager_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating SDDC Manager installer file
       ansible.builtin.set_fact:
@@ -1000,35 +1000,7 @@
       when:
         - Deploy.Product.SDDCManager.Deploy
         - sddcmanager_installer.stat.isreg is not defined or not sddcmanager_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
-
-##
-## Verify VCF Installer is enabled when deploying VCF
-##
-    - name: Verify VCF Installer is enabled when deploying VCF
-      ansible.builtin.pause:
-        seconds: 5
-        prompt: |
-          =================================== Configuration Issue Found ===================================
-
-                        Issue: VCF can not be deployed without the VCF Installer.
-
-            Deploy.Setting.DeployVCF: {{ Deploy.Setting.DeployVCF }}
-            Deploy.Product.VCFInstaller.Deploy: {{ Deploy.Product.VCFInstaller.Deploy }}
-
-          =================================================================================================
-      when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Product.VCFInstaller.Deploy
-        - not Deploy.Setting.DeployESXiOnly
-
-    - name: Set flag if issue found - Verify VCF Installer is enabled when deploying VCF
-      ansible.builtin.set_fact:
-        issuefound: true
-      when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Product.VCFInstaller.Deploy
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 ##
 ## Verify ESX version is 9 or later when deploying VCF
@@ -1045,17 +1017,15 @@
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCF
+        - Deploy.Product.Type in ['VCF', 'VVF']
         - (Deploy.Software.ESXi.Version | string).split('.')[0] | int < 9
-        - not Deploy.Setting.DeployESXiOnly
 
     - name: Set flag if issue found - Verify ESX version is 9 or later when deploying VCF
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCF
+        - Deploy.Product.Type in ['VCF', 'VVF']
         - (Deploy.Software.ESXi.Version | string).split('.')[0] | int < 9
-        - not Deploy.Setting.DeployESXiOnly
 
 ##
 ## Verify VCF deployment model is valid
@@ -1068,21 +1038,19 @@
 
             Issue: The VCF deployment model must be either Simple or HA.
 
-            Deploy.Setting.VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
+            Deploy.Product.VCF.DeploymentModel: {{ Deploy.Product.VCF.DeploymentModel }}
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Deploy.Setting.VCFDeploymentModel not in ['Simple', 'HA']
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - Deploy.Product.VCF.DeploymentModel not in ['Simple', 'HA']
 
     - name: Set flag if issue found - Verify VCF deployment model is valid
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Deploy.Setting.VCFDeploymentModel not in ['Simple', 'HA']
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - Deploy.Product.VCF.DeploymentModel not in ['Simple', 'HA']
 
 ##
 ## Verify enough VCF management hosts are deployed
@@ -1095,80 +1063,43 @@
 
             Issue: The Simple deployment model requires at least 3 management hosts, and HA requires at least 4.
 
-            Deploy.Setting.VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
+            Deploy.Product.VCF.DeploymentModel: {{ Deploy.Product.VCF.DeploymentModel }}
                        Management hosts to be deployed: {{ Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length }}
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Product.VCF.DeploymentModel == 'HA' else 3)
 
     - name: Set flag if issue found - Verify enough VCF management hosts are deployed
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy') | list | length) < (4 if Deploy.Product.VCF.DeploymentModel == 'HA' else 3)
 
 ##
-## Verify the VCF workflow type is valid
+## Verify the deployment type is valid
 ##
-    - name: Verify VCF workflow type is valid
+    - name: Verify the deployment type is valid
       ansible.builtin.pause:
         seconds: 5
         prompt: |
           =================================== Configuration Issue Found ===================================
 
-            Issue: Nested_VCFInstaller.Deploy.WorkflowType must be VCF or VVF.
+            Issue: Deploy.Product.Type must be VCF, VVF, Classic, or ESXiOnly.
 
-            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
-
-          =================================================================================================
-      when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Nested_VCFInstaller.Deploy.WorkflowType not in ['VCF', 'VVF']
-
-    - name: Set flag if issue found - Verify VCF workflow type is valid
-      ansible.builtin.set_fact:
-        issuefound: true
-      when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Nested_VCFInstaller.Deploy.WorkflowType not in ['VCF', 'VVF']
-
-##
-## Verify VCF Automation is not included in vSphere Foundation
-##
-    - name: Verify VCF Automation is not included in vSphere Foundation
-      ansible.builtin.pause:
-        seconds: 5
-        prompt: |
-          =================================== Configuration Issue Found ===================================
-
-            Issue: VCF Automation is not part of vSphere Foundation (VVF).  Set IncludeVCFAutomation to false,
-                   or set WorkflowType to VCF.
-
-            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
-            Nested_VCFInstaller.Deploy.IncludeVCFAutomation: {{ Nested_VCFInstaller.Deploy.IncludeVCFAutomation }}
+            Deploy.Product.Type: {{ Deploy.Product.Type }}
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
-        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+        - Deploy.Product.Type not in ['VCF', 'VVF', 'Classic', 'ESXiOnly']
 
-    - name: Set flag if issue found - Verify VCF Automation is not included in vSphere Foundation
+    - name: Set flag if issue found - Verify the deployment type is valid
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
-        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+        - Deploy.Product.Type not in ['VCF', 'VVF', 'Classic', 'ESXiOnly']
 
 ##
 ## Verify a VCF management host is large enough for VCF Automation (VCF 9.1 and later).  Its smallest node has 24 CPUs and 96 GB of memory.
@@ -1181,7 +1112,7 @@
 
             Issue: VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory, which does not fit on any of the
                    management hosts.  Set HardwareSettings of the management hosts to at least 24 CPUs and 131072 MB
-                   of memory, or set IncludeVCFAutomation to false.
+                   of memory, or set Deploy.Product.VCF.Automation.Deploy to false.
 
             {% for Host in Nested_VCFInstaller.Deploy.Product.Hosts if Host.VCFDomain == 'management' and Host.Deploy %}
             {{ Host.VMName }}: {{ Host.HardwareSettings.CPU }} CPUs, {{ Host.HardwareSettings.Memory }} MB
@@ -1189,10 +1120,7 @@
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Nested_VCFInstaller.Deploy.WorkflowType != 'VVF'
-        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+        - Deploy.Product.VCF.Automation.Deploy
         - Deploy.Software.VCFInstaller.Version is version('9.1', '>=')
         - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy')
            | selectattr('HardwareSettings.CPU', 'ge', 24) | selectattr('HardwareSettings.Memory', 'ge', 131072) | list | length) == 0
@@ -1201,43 +1129,10 @@
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCF
-        - not Deploy.Setting.DeployESXiOnly
-        - Nested_VCFInstaller.Deploy.WorkflowType != 'VVF'
-        - Nested_VCFInstaller.Deploy.IncludeVCFAutomation
+        - Deploy.Product.VCF.Automation.Deploy
         - Deploy.Software.VCFInstaller.Version is version('9.1', '>=')
         - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'management') | selectattr('Deploy')
            | selectattr('HardwareSettings.CPU', 'ge', 24) | selectattr('HardwareSettings.Memory', 'ge', 131072) | list | length) == 0
-
-##
-## Verify a VCF workload domain can be deployed
-##
-    - name: Verify a VCF workload domain can be deployed
-      ansible.builtin.pause:
-        seconds: 5
-        prompt: |
-          =================================== Configuration Issue Found ===================================
-
-            Issue: A VCF workload domain requires a VCF management domain.  Set DeployVCF to true and WorkflowType to VCF,
-                   or set DeployVCFWorkloadDomain to false.
-
-            Deploy.Setting.DeployVCFWorkloadDomain: {{ Deploy.Setting.DeployVCFWorkloadDomain }}
-            Deploy.Setting.DeployVCF: {{ Deploy.Setting.DeployVCF }}
-            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
-
-          =================================================================================================
-      when:
-        - Deploy.Setting.DeployVCFWorkloadDomain
-        - not Deploy.Setting.DeployESXiOnly
-        - not Deploy.Setting.DeployVCF or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
-
-    - name: Set flag if issue found - Verify a VCF workload domain can be deployed
-      ansible.builtin.set_fact:
-        issuefound: true
-      when:
-        - Deploy.Setting.DeployVCFWorkloadDomain
-        - not Deploy.Setting.DeployESXiOnly
-        - not Deploy.Setting.DeployVCF or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
 
 ##
 ## Verify enough VCF workload domain hosts are deployed
@@ -1250,24 +1145,22 @@
 
             Issue: The workload domain requires at least 3 hosts with the Simple deployment model, and at least 4 with HA.
 
-            Deploy.Setting.VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
+            Deploy.Product.VCF.DeploymentModel: {{ Deploy.Product.VCF.DeploymentModel }}
                          Workload hosts to be deployed: {{ Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length }}
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCF
-        - Deploy.Setting.DeployVCFWorkloadDomain
-        - not Deploy.Setting.DeployESXiOnly
-        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - Deploy.Product.VCF.WorkloadDomain.Deploy
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length) < (4 if Deploy.Product.VCF.DeploymentModel == 'HA' else 3)
 
     - name: Set flag if issue found - Verify enough VCF workload domain hosts are deployed
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCF
-        - Deploy.Setting.DeployVCFWorkloadDomain
-        - not Deploy.Setting.DeployESXiOnly
-        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - Deploy.Product.VCF.WorkloadDomain.Deploy
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length) < (4 if Deploy.Product.VCF.DeploymentModel == 'HA' else 3)
 
 ##
 ## Verify a VCF NSX Edge cluster can be deployed
@@ -1278,27 +1171,23 @@
         prompt: |
           =================================== Configuration Issue Found ===================================
 
-            Issue: The NSX Edge cluster requires VCF, and a Pod router which uses BGP over IPv4.  Set DeployVCF to true, WorkflowType
-                   to VCF, IPv4 to true, and Nested_Router.Protocol to BGP or BOTH, or set DeployVCFEdgeCluster to false.
+            Issue: The NSX Edge cluster requires a Pod router which uses BGP over IPv4.  Set IPv4 to true, and Nested_Router.Protocol
+                   to BGP or BOTH, or set Deploy.Product.VCF.EdgeCluster.Deploy to false.
 
-            Deploy.Setting.DeployVCF: {{ Deploy.Setting.DeployVCF }}
             Deploy.Setting.IPv4: {{ Deploy.Setting.IPv4 }}
-            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
             Nested_Router.Protocol: {{ Nested_Router.Protocol }}
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCFEdgeCluster
-        - not Deploy.Setting.DeployESXiOnly
-        - not Deploy.Setting.DeployVCF or not Deploy.Setting.IPv4 or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF' or Nested_Router.Protocol not in ['BGP', 'BOTH']
+        - Deploy.Product.VCF.EdgeCluster.Deploy
+        - not Deploy.Setting.IPv4 or Nested_Router.Protocol not in ['BGP', 'BOTH']
 
     - name: Set flag if issue found - Verify a VCF NSX Edge cluster can be deployed
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCFEdgeCluster
-        - not Deploy.Setting.DeployESXiOnly
-        - not Deploy.Setting.DeployVCF or not Deploy.Setting.IPv4 or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF' or Nested_Router.Protocol not in ['BGP', 'BOTH']
+        - Deploy.Product.VCF.EdgeCluster.Deploy
+        - not Deploy.Setting.IPv4 or Nested_Router.Protocol not in ['BGP', 'BOTH']
 
 ##
 ## Verify the Pod router peers with the VCF NSX Edge nodes
@@ -1316,18 +1205,16 @@
 
           =================================================================================================
       when:
-        - Deploy.Setting.DeployVCF
-        - Deploy.Setting.DeployVCFEdgeCluster
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - Deploy.Product.VCF.EdgeCluster.Deploy
         - (Nested_Router.BGP.Neighbor.NSXEdges | selectattr('IPv4.Address', 'in', [Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink2, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink2]) | selectattr('Password', 'defined') | selectattr('Password', 'equalto', Nested_VCFInstaller.Deploy.EdgeCluster.BGP.Password) | selectattr('ASN', 'in', [Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | string, Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | int]) | list | length) != 4
 
     - name: Set flag if issue found - Verify the Pod router peers with the VCF NSX Edge nodes
       ansible.builtin.set_fact:
         issuefound: true
       when:
-        - Deploy.Setting.DeployVCF
-        - Deploy.Setting.DeployVCFEdgeCluster
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - Deploy.Product.VCF.EdgeCluster.Deploy
         - (Nested_Router.BGP.Neighbor.NSXEdges | selectattr('IPv4.Address', 'in', [Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink2, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink2]) | selectattr('Password', 'defined') | selectattr('Password', 'equalto', Nested_VCFInstaller.Deploy.EdgeCluster.BGP.Password) | selectattr('ASN', 'in', [Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | string, Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | int]) | list | length) != 4
 
 ##
@@ -1349,7 +1236,7 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) is not search('^https?://[^/:\s]+(:[0-9]+)?/*$')
 
     - name: Set flag if issue found - Verify the URL of the offline depot is valid
@@ -1358,7 +1245,7 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) is not search('^https?://[^/:\s]+(:[0-9]+)?/*$')
 
 ##
@@ -1379,7 +1266,7 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
         - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - not (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)).startswith('https://') or Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) | length == 0
 
@@ -1389,7 +1276,7 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
         - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - not (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)).startswith('https://') or Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) | length == 0
 
@@ -1413,7 +1300,7 @@
         - not Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - Deploy.Software.VCFInstaller.DownloadToken == "DOWNLOAD_TOKEN_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if VCF Installer online depot cannot be configured
       ansible.builtin.set_fact:
@@ -1423,7 +1310,7 @@
         - not Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - Deploy.Software.VCFInstaller.DownloadToken == "DOWNLOAD_TOKEN_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 ##
 ## Verify the VCF Installer accepts the name of the offline depot
@@ -1446,7 +1333,7 @@
         - Deploy.Software.VCFInstaller.Version is version('9.1.1', '>=')
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)
           | regex_replace('^[a-zA-Z]+://', '') | regex_replace('[:/].*$', '') | lower is search('\.(lab|local|internal)$')
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found - Verify the VCF Installer accepts the name of the offline depot
       ansible.builtin.set_fact:
@@ -1457,7 +1344,7 @@
         - Deploy.Software.VCFInstaller.Version is version('9.1.1', '>=')
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)
           | regex_replace('^[a-zA-Z]+://', '') | regex_replace('[:/].*$', '') | lower is search('\.(lab|local|internal)$')
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 ##
 ## Verify VCF Installer installation files exist
@@ -1472,7 +1359,7 @@
       register: vcf_installer
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify VCF Installer exists
       ansible.builtin.pause:
@@ -1488,7 +1375,7 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - vcf_installer.stat.isreg is not defined or not vcf_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating VCF Installer file
       ansible.builtin.set_fact:
@@ -1496,7 +1383,7 @@
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - vcf_installer.stat.isreg is not defined or not vcf_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 ##
 ## Verify VCFImportTool installation files exist
@@ -1511,7 +1398,7 @@
       register: vcfimporttool_installer
       when:
         - Deploy.Product.VCFImportTool.Deploy
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Verify VCFImportTool Installer exists
       ansible.builtin.pause:
@@ -1527,7 +1414,7 @@
       when:
         - Deploy.Product.VCFImportTool.Deploy
         - vcfimporttool_installer.stat.isreg is not defined or not vcfimporttool_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
     - name: Set flag if issue found locating VCFImportTool installer file
       ansible.builtin.set_fact:
@@ -1535,7 +1422,7 @@
       when:
         - Deploy.Product.VCFImportTool.Deploy
         - vcfimporttool_installer.stat.isreg is not defined or not vcfimporttool_installer.stat.isreg
-        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Product.Type != 'ESXiOnly'
 
 
 

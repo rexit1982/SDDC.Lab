@@ -8,8 +8,8 @@
 ##
 ##  Variables: Nested_VCFInstaller.BinaryManagement.ReleaseVersion - VCF release to deploy (i.e. 9.1.2.0)
 ##             Nested_VCFInstaller.BinaryManagement.Exclude        - Names of components which should not be downloaded
-##             Nested_VCFInstaller.Deploy.IncludeVCFAutomation      - VCF Automation (VRA) is not downloaded if this is false
-##             Nested_VCFInstaller.Deploy.WorkflowType              - VCF or VVF, which need different components
+##             Deploy.Product.VCF.Automation.Deploy                 - VCF Automation (VRA) is not downloaded if this is false
+##             Deploy.Product.Type                                  - VCF or VVF, which need different components
 ##             BinaryLookupRetries                                 - Number of checks while the list is still empty
 ##             BinaryLookupDelay                                   - Seconds between checks
 ##
@@ -39,7 +39,7 @@
 
 - name: "Get the list of binaries for VCF {{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}"
   ansible.builtin.uri:
-    url: "https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/releases/{{ 'VVF' if Nested_VCFInstaller.Deploy.WorkflowType == 'VVF' else 'VCF' }}/release-components\
+    url: "https://{{ Nested_VCFInstaller.Component.Appliance.FQDN }}/v1/releases/{{ 'VVF' if Deploy.Product.Type == 'VVF' else 'VCF' }}/release-components\
           ?releaseVersion={{ Nested_VCFInstaller.BinaryManagement.ReleaseVersion }}&imageType=INSTALL&automatedInstall=true"
     validate_certs: false
     timeout: 60
@@ -61,7 +61,7 @@
     VCFBinaries: |-
       {%- set Release = Nested_VCFInstaller.BinaryManagement.ReleaseVersion -%}
       {%- set Exclude = (Nested_VCFInstaller.BinaryManagement.Exclude | default([], true) | map('upper') | list)
-                          + ([] if Nested_VCFInstaller.Deploy.IncludeVCFAutomation else ['VRA']) -%}
+                          + ([] if Deploy.Product.VCF.Automation.Deploy else ['VRA']) -%}
       {%- set Result = [] -%}
       {%- for Element in (vcfinst_components.json | default({}, true)).elements | default([], true)
             if Element.releaseVersion | default(Release) == Release -%}
