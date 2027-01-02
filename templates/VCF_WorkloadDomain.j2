@@ -2,7 +2,7 @@
 {% set Cluster = Product.WorkloadvCenter.Cluster %}
 {% set Gateway = Nested_VCFInstaller.Deploy.Network.VMManagement.Gateway %}
 {% set Mask = Nested_VCFInstaller.Deploy.Network.VMManagement.CIDR | ansible.utils.ipaddr('netmask') %}
-{% set NSXNodes = [Product.WorkloadNSX] + ([Product.WorkloadNSXNode2, Product.WorkloadNSXNode3] if Deploy.Setting.VCFDeploymentModel == 'HA' else []) %}
+{% set NSXNodes = [Product.WorkloadNSX] + ([Product.WorkloadNSXNode2, Product.WorkloadNSXNode3] if Deploy.Product.VCF.DeploymentModel == 'HA' else []) %}
 {
   "domainName": "{{ Nested_VCFInstaller.Deploy.WorkloadDomain.Name }}",
   "deployWithoutLicenseKeys": true,

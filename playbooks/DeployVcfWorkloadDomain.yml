@@ -49,7 +49,7 @@
 
     - name: Exit Ansible playbook if no VCF workload domain is to be deployed
       ansible.builtin.meta: end_play
-      when: not (Deploy.Setting.DeployVCF and Deploy.Setting.DeployVCFWorkloadDomain)
+      when: not Deploy.Product.VCF.WorkloadDomain.Deploy
 
     - name: Look for an existing workload domain
       block:

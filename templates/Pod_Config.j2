@@ -49,6 +49,15 @@ Pod:
 {# Added additional fields to Deploy for templates and software, so unable to use 'to_nice_yaml' #}
 Deploy:
   Product:
+    Type: {{ Deploy.Product.Type }}
+    VCF:
+      DeploymentModel: {{ Deploy.Product.VCF.DeploymentModel }}
+      Automation:
+        Deploy: {{ Deploy.Product.VCF.Automation.Deploy }}
+      WorkloadDomain:
+        Deploy: {{ Deploy.Product.VCF.WorkloadDomain.Deploy }}
+      EdgeCluster:
+        Deploy: {{ Deploy.Product.VCF.EdgeCluster.Deploy }}
     Router:
       Deploy: {{ Deploy.Product.Router.Deploy }}
     vRLI:
@@ -94,11 +103,6 @@ Deploy:
     UseNFS: {{ Deploy.Setting.UseNFS }}
     UseDNS: {{ Deploy.Setting.UseDNS }}
     EnableSSH: {{ Deploy.Setting.EnableSSH }}
-    DeployESXiOnly: {{ Deploy.Setting.DeployESXiOnly }}
-    DeployVCF: {{ Deploy.Setting.DeployVCF }}
-    VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
-    DeployVCFWorkloadDomain: {{ Deploy.Setting.DeployVCFWorkloadDomain }}
-    DeployVCFEdgeCluster: {{ Deploy.Setting.DeployVCFEdgeCluster }}
   Software:
     Options:
       UseLocalInstaller: {{ Deploy.Software.Options.UseLocalInstaller }}

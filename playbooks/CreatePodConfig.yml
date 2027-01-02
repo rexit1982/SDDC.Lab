@@ -92,6 +92,39 @@
       ansible.builtin.include_vars:
         file: "{{ SourceConfigPath }}/{{ SourceConfigFile }}"
 
+    - name: Verify the deployment type is valid
+      ansible.builtin.assert:
+        that:
+          - Deploy.Product.Type | default('') in ['VCF', 'VVF', 'Classic', 'ESXiOnly']
+          - Deploy.Product.VCF is defined
+        fail_msg: |
+          Deploy.Product.Type must be VCF, VVF, Classic, or ESXiOnly, and Deploy.Product needs a VCF section.
+          If this file is based on an older config_sample.yml, these settings have moved:
+            Deploy.Setting.DeployVCF, Deploy.Setting.DeployESXiOnly, and Nested_VCFInstaller.Deploy.WorkflowType -> Deploy.Product.Type
+            Deploy.Setting.VCFDeploymentModel                -> Deploy.Product.VCF.DeploymentModel
+            Deploy.Setting.DeployVCFWorkloadDomain           -> Deploy.Product.VCF.WorkloadDomain.Deploy
+            Deploy.Setting.DeployVCFEdgeCluster              -> Deploy.Product.VCF.EdgeCluster.Deploy
+            Nested_VCFInstaller.Deploy.IncludeVCFAutomation  -> Deploy.Product.VCF.Automation.Deploy
+
+# This must come before the intermediate Pod-Config file is created, so that every setting which depends on these products gets the correct value
+    - name: Turn off the products which the deployment type ignores
+      ansible.builtin.set_fact:
+        Deploy: "{{ Deploy | combine({'Product': ClassicOff if Deploy.Product.Type in ['VCF', 'VVF'] else {}}, {'Product': VCFOff if Deploy.Product.Type != 'VCF' else {}}, recursive=True) }}"
+      vars:
+        ProductOff: {'Deploy': false}
+        ClassicOff:
+          vRLI: "{{ ProductOff }}"
+          ALB: "{{ ProductOff }}"
+          Replication: "{{ ProductOff }}"
+          CloudBuilder: "{{ ProductOff }}"
+          SDDCManager: "{{ ProductOff }}"
+          SSPI: "{{ ProductOff }}"
+          VCFImportTool: {'Deploy': false, 'Execute': false}
+          NSXT: {'Federation': {'Deploy': false}, 'LocalManager': {'Deploy': false}, 'Edge': {'Deploy': false}}
+          VCFInstaller: {'Deploy': true}
+        VCFOff:
+          VCF: {'Automation': {'Deploy': false}, 'WorkloadDomain': {'Deploy': false}, 'EdgeCluster': {'Deploy': false}}
+
     - name: DEBUG -- Display Target Variables (Pause)
       ansible.builtin.pause:
         seconds: "{{ DEBUG.DisplayDelayInSeconds }}"
