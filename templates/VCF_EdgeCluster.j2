@@ -1,0 +1,45 @@
+{% set Edge = Nested_VCFInstaller.Deploy.EdgeCluster %}
+{% set Management = Nested_VCFInstaller.Deploy.Network.VMManagement %}
+{
+  "edgeClusterName": "{{ Edge.Name }}",
+  "edgeClusterType": "NSX-T",
+  "edgeClusterProfileType": "DEFAULT",
+  "edgeFormFactor": "{{ Edge.FormFactor }}",
+  "edgeRootPassword": "{{ Edge.Credential.root.Password }}",
+  "edgeAdminPassword": "{{ Edge.Credential.admin.Password }}",
+  "edgeAuditPassword": "{{ Edge.Credential.audit.Password }}",
+  "mtu": {{ Edge.MTU }},
+  "asn": {{ Edge.BGP.ASN }},
+  "tier0Name": "{{ Edge.Tier0Name }}",
+  "tier0RoutingType": "EBGP",
+  "tier0ServicesHighAvailability": "{{ Edge.HA_Mode }}",
+  "tier1Name": "{{ Edge.Tier1Name }}",
+  "edgeNodeSpecs": [
+{% for Node in [Nested_VCFInstaller.Deploy.Product.EdgeNode1, Nested_VCFInstaller.Deploy.Product.EdgeNode2] %}
+    {
+      "edgeNodeName": "{{ Node.Component.Appliance.FQDN }}",
+      "clusterId": "{{ EdgeComputeClusterID }}",
+      "interRackCluster": false,
+      "managementIP": "{{ Node.Component.Appliance.Address.IPv4.Address }}/{{ Management.CIDR | ansible.utils.ipaddr('prefix') }}",
+      "managementGateway": "{{ Management.Gateway }}",
+      "edgeTepVlan": {{ Edge.TEP.VLAN }},
+      "edgeTep1IP": "{{ Node.TEP1 }}/{{ Edge.TEP.Prefix }}",
+      "edgeTep2IP": "{{ Node.TEP2 }}/{{ Edge.TEP.Prefix }}",
+      "edgeTepGateway": "{{ Edge.TEP.Gateway }}",
+      "uplinkNetwork": [
+{% for Uplink, Address in [(Edge.Uplink1, Node.Uplink1), (Edge.Uplink2, Node.Uplink2)] %}
+        {
+          "uplinkVlan": {{ Uplink.VLAN }},
+          "uplinkInterfaceIP": "{{ Address }}/{{ Uplink.Prefix }}",
+          "peerIP": "{{ Uplink.PeerIP }}/{{ Uplink.Prefix }}",
+          "asnPeer": {{ Edge.BGP.PeerASN }},
+          "bgpPeerPassword": "{{ Edge.BGP.Password }}"
+        }{% if not loop.last %},{% endif %}
+
+{% endfor %}{# Uplink, Address #}
+      ]
+    }{% if not loop.last %},{% endif %}
+
+{% endfor %}{# Node #}
+  ]
+}

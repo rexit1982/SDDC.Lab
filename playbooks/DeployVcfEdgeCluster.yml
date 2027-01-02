@@ -1,0 +1,248 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/DeployVcfEdgeCluster.yml
+##
+---
+- name: DeployVcfEdgeCluster.yml
+  hosts: localhost
+  vars:
+    local_sddcmanager: "{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}"
+    local_edge: "{{ Nested_VCFInstaller.Deploy.EdgeCluster }}"
+    local_compute: "{{ Nested_VCFInstaller.Deploy.Product.WorkloadvCenter.Cluster if Deploy.Setting.DeployVCFWorkloadDomain else Nested_VCFInstaller.Deploy.Product.vCenter.Cluster }}"
+    local_nsx: "{{ Nested_VCFInstaller.Deploy.Product.WorkloadNSX if Deploy.Setting.DeployVCFWorkloadDomain else Nested_VCFInstaller.Deploy.Product.NSX }}"
+  tasks:
+    - name: DeployVcfEdgeCluster_Playbook
+      ansible.builtin.debug:
+        msg: "Starting playbook: {{ ansible_play_name }}"
+
+    - name: Display error message if Pod-XXX-Config file is not valid or provided
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          *****************************************************************************************************
+          ****************************************** ERROR MESSAGE ********************************************
+          *****************************************************************************************************
+
+            A valid "Pod-XXX-Config.yml" file is required in order for this playbook to run.
+
+            Please verify:
+            ==============
+              1) You supplied a valid Pod-XXX-Config.yml file via the ansible-playbook -e "@Pod-XXX-Config.yml"
+                 command-line option.  Here is an example of a how to load a Pod-XXX-Config.yml file that is
+                 located in your home directory:
+                                    ansible-playbook -e "@~/Pod-XXX-Config.yml" Deploy.yml
+
+              2) The Pod-XXX-Config.yml file provided was created using the playbooks/CreatePodConfig.yml script.
+                 All Pod configuration files used to deploy labs MUST be generated using that script.
+
+              3) You included the proper path with the "-e" option to the Pod-XXX-Config.yml file.
+
+              4) You prefaced the file name in the "-e" option with a '@', as shown in the example above.
+
+          *****************************************************************************************************
+      when:
+        - Valid_Pod_Config_File is not defined
+
+    - name: Exit Ansible playbook if Pod-XXX-Config.yml file is not valid or provided
+      ansible.builtin.meta: end_play
+      when: Valid_Pod_Config_File is not defined
+
+    - name: Exit Ansible playbook if no NSX Edge cluster is to be deployed
+      ansible.builtin.meta: end_play
+      when: not (Deploy.Setting.DeployVCF and Deploy.Setting.DeployVCFEdgeCluster)
+
+    - name: Look for an existing NSX Edge cluster
+      block:
+        - name: Obtain an API token
+          ansible.builtin.include_tasks: Include_Tasks_GetSddcManagerToken.yml
+
+        - name: Get the NSX Edge clusters
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/edge-clusters
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_edgeclusters
+
+        - name: Select the existing NSX Edge cluster
+          ansible.builtin.set_fact:
+            ExistingEdgeCluster: "{{ (sddcmgr_edgeclusters.json | default({}, true)).elements | default([], true) | selectattr('name', 'defined')
+                                     | selectattr('name', 'equalto', local_edge.Name) | first | default({}) }}"
+
+        - name: Look for the task which deploys the NSX Edge cluster
+          ansible.builtin.include_tasks: Include_Tasks_FindSddcManagerTask.yml
+          vars:
+            TaskTitle: edge
+            TaskNames: "{{ [local_edge.Name, ExistingEdgeCluster.id | default(local_edge.Name)] }}"
+
+    - name: Stop if the NSX Edge cluster exists, but is not usable
+      ansible.builtin.fail:
+        msg: >-
+          The NSX Edge cluster {{ local_edge.Name }} exists with status {{ ExistingEdgeCluster.status | default('unknown') }}, but the task
+          which deploys it was not found.  Check the NSX Edge cluster in SDDC Manager at https://{{ local_sddcmanager }}
+      when:
+        - ExistingEdgeCluster | length > 0
+        - ExistingEdgeCluster.status | default('') | upper != 'ACTIVE'
+        - ExistingTask | length == 0
+
+    - name: Validate and start a new NSX Edge cluster
+      when:
+        - ExistingEdgeCluster | length == 0
+        - ExistingTask | length == 0
+      block:
+        - name: Get the vSphere clusters
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/clusters
+            validate_certs: false
+            timeout: 120
+            method: GET
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            return_content: true
+            status_code: 200
+          register: sddcmgr_clusters
+
+        - name: Select the vSphere cluster for the NSX Edge nodes
+          ansible.builtin.set_fact:
+            EdgeComputeClusterID: "{{ sddcmgr_clusters.json.elements | default([], true) | selectattr('name', 'defined')
+                                      | selectattr('name', 'equalto', local_compute) | map(attribute='id') | first | default('') }}"
+
+        - name: Stop if the vSphere cluster is not found
+          ansible.builtin.fail:
+            msg: >-
+              The vSphere cluster {{ local_compute }} is not in SDDC Manager, so the NSX Edge nodes can not be deployed.  Clusters which
+              were found: {{ sddcmgr_clusters.json.elements | default([], true) | map(attribute='name', default='') | join(', ') }}
+          when:
+            - EdgeComputeClusterID | length == 0
+
+        - name: Validate the NSX Edge cluster
+          ansible.builtin.include_tasks: Include_Tasks_ValidateSddcManagerSpec.yml
+          vars:
+            SpecType: edge-clusters
+            SpecBody: "{{ lookup('template', Target.TemplateFolder ~ '/VCF_EdgeCluster.j2') }}"
+
+        - name: Obtain an API token
+          ansible.builtin.include_tasks: Include_Tasks_GetSddcManagerToken.yml
+
+        - name: Deploy the NSX Edge cluster
+          ansible.builtin.uri:
+            url: https://{{ local_sddcmanager }}/v1/edge-clusters
+            validate_certs: false
+            timeout: 300
+            method: POST
+            headers:
+              Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+            body_format: json
+            body: "{{ lookup('template', Target.TemplateFolder ~ '/VCF_EdgeCluster.j2') }}"
+            return_content: true
+            status_code: [200, 202]
+          register: sddcmgr_deploy
+
+    - name: Wait until the NSX Edge cluster is deployed
+      when:
+        - ExistingEdgeCluster.status | default('') | upper != 'ACTIVE'
+      block:
+        - name: Set the ID of the task, and the counters
+          ansible.builtin.set_fact:
+            SddcTaskID: "{{ ExistingTask.id if ExistingTask else sddcmgr_deploy.json.id }}"
+            SddcTaskRetries: "{{ Nested_VCFInstaller.Deploy.RetryAttempts | default(2) }}"
+            SddcTaskRound: 1
+
+        - name: Follow the deployment of the NSX Edge cluster
+          ansible.builtin.include_tasks: Include_Tasks_WaitForSddcManagerTask.yml
+
+    ##
+    ## Route redistribution, so that the Pod router learns the networks behind the Tier-0 and Tier-1 gateways
+    ##
+    - name: Get the Tier-0 gateways from NSX
+      ansible.builtin.uri:
+        url: https://{{ local_nsx.Component.Cluster.FQDN }}/policy/api/v1/infra/tier-0s
+        validate_certs: false
+        timeout: 60
+        method: GET
+        url_username: admin
+        url_password: "{{ local_nsx.Credential.admin.Password }}"
+        force_basic_auth: true
+        return_content: true
+        status_code: 200
+      register: nsx_tier0s
+      until: nsx_tier0s.status | default(0) == 200
+      retries: 5
+      delay: "{{ RetryDelay | default(30) }}"
+
+    - name: Select the Tier-0 gateway
+      ansible.builtin.set_fact:
+        Tier0ID: "{{ nsx_tier0s.json.results | default([], true) | selectattr('display_name', 'equalto', local_edge.Tier0Name) | map(attribute='id') | first | default('') }}"
+
+    - name: Stop if the Tier-0 gateway is not found
+      ansible.builtin.fail:
+        msg: "The Tier-0 gateway {{ local_edge.Tier0Name }} is not in NSX at https://{{ local_nsx.Component.Cluster.FQDN }}"
+      when:
+        - Tier0ID | length == 0
+
+    - name: Get the locale services of the Tier-0 gateway
+      ansible.builtin.uri:
+        url: https://{{ local_nsx.Component.Cluster.FQDN }}/policy/api/v1/infra/tier-0s/{{ Tier0ID }}/locale-services
+        validate_certs: false
+        timeout: 60
+        method: GET
+        url_username: admin
+        url_password: "{{ local_nsx.Credential.admin.Password }}"
+        force_basic_auth: true
+        return_content: true
+        status_code: 200
+      register: nsx_locale
+      until: nsx_locale.status | default(0) == 200
+      retries: 5
+      delay: "{{ RetryDelay | default(30) }}"
+
+    # Existing rules are kept
+    - name: Redistribute the connected networks into BGP
+      ansible.builtin.uri:
+        url: https://{{ local_nsx.Component.Cluster.FQDN }}/policy/api/v1/infra/tier-0s/{{ Tier0ID }}/locale-services/{{ item.id }}
+        validate_certs: false
+        timeout: 60
+        method: PATCH
+        url_username: admin
+        url_password: "{{ local_nsx.Credential.admin.Password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          route_redistribution_config:
+            bgp_enabled: true
+            redistribution_rules: "{{ local_rules + [local_rule] }}"
+        return_content: true
+        status_code: 200
+      register: nsx_redistribution
+      until: nsx_redistribution.status | default(0) == 200
+      retries: 5
+      delay: "{{ RetryDelay | default(30) }}"
+      loop: "{{ nsx_locale.json.results | default([], true) }}"
+      loop_control:
+        label: "{{ item.id }}"
+      when:
+        - local_rules | map(attribute='route_redistribution_types', default=[]) | flatten | select('equalto', 'TIER1_CONNECTED') | list | length == 0
+      vars:
+        local_rules: "{{ (item.route_redistribution_config | default({}, true)).redistribution_rules | default([], true) }}"
+        local_rule:
+          name: SDDC.Lab
+          destinations: [BGP]
+          route_redistribution_types:
+            - TIER0_CONNECTED
+            - TIER0_STATIC
+            - TIER0_NAT
+            - TIER1_CONNECTED
+            - TIER1_STATIC
+            - TIER1_NAT
+            - TIER1_LB_VIP
+            - TIER1_LB_SNAT
+            - TGW_STATIC
+
+    - name: Display the result
+      ansible.builtin.debug:
+        msg: "The NSX Edge cluster {{ local_edge.Name }} is deployed.  NSX Manager: https://{{ local_nsx.Component.Cluster.FQDN }}"

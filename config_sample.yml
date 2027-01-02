@@ -114,6 +114,7 @@ Deploy:
     VCFDeploymentModel: Simple                            # Simple = One node for each component (at least 3 management hosts)
                                                           # HA     = Several nodes for NSX and VCF Operations (at least 4 management hosts)
     DeployVCFWorkloadDomain: false                        # DeployVCFWorkloadDomain - Set to "true" if you want to deploy a VCF workload domain after the management domain.  Requires "DeployVCF".
+    DeployVCFEdgeCluster: false                           # DeployVCFEdgeCluster - Set to "true" if you want to deploy two NSX Edge nodes which peer with the Pod router using BGP.  They are deployed in the workload domain, or in the management domain if there is no workload domain.  Requires "DeployVCF".
   Software:
     Options:
       UseLocalInstaller: true
@@ -504,7 +505,7 @@ Net:
       Network: "{{ Pod.BaseNetwork.IPv6 }}{{ '%02x'|format(Pod.Number+5|int) }}"
   NSXEdgeUplink1:
     VLAN: "{{ Pod.Number + 6 + Pod.VLANOffset }}"
-    MTU: 1500
+    MTU: "{{ 9000 if Deploy.Setting.DeployVCFEdgeCluster else 1500 }}"
     Description: "NSX Edge Uplink #1"
     IPv4:
       Prefix: 24
@@ -514,7 +515,7 @@ Net:
       Network: "{{ Pod.BaseNetwork.IPv6 }}{{ '%02x'|format(Pod.Number+6|int) }}"
   NSXEdgeUplink2:
     VLAN: "{{ Pod.Number + 7 + Pod.VLANOffset }}"
-    MTU: 1500
+    MTU: "{{ 9000 if Deploy.Setting.DeployVCFEdgeCluster else 1500 }}"
     Description: "NSX Edge Uplink #2"
     IPv4:
       Prefix: 24
@@ -524,7 +525,7 @@ Net:
       Network: "{{ Pod.BaseNetwork.IPv6 }}{{ '%02x'|format(Pod.Number+7|int) }}"
   RTEP:
     VLAN: "{{ Pod.Number + 8 + Pod.VLANOffset }}"
-    MTU: 1500
+    MTU: "{{ 9000 if Deploy.Setting.DeployVCFEdgeCluster else 1500 }}"
     Description: RTEP Transport
     IPv4:
       Prefix: 24
@@ -691,6 +692,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-01-1"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.2"
           IPv6:
@@ -698,6 +700,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-01-2"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.2"
           IPv6:
@@ -705,6 +708,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-02-1"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.3"
           IPv6:
@@ -712,6 +716,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-02-2"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
+          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Setting.DeployVCFEdgeCluster else '' }}"      # BGP password.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.3"
           IPv6:
@@ -1043,6 +1048,36 @@ Nested_VCFInstaller:
           MTU:            "{{ Net.vSAN.MTU }}"
           StartIPAddress: "{{ Net.vSAN.IPv4.Network }}.171"
           EndIPAddress:   "{{ Net.vSAN.IPv4.Network }}.178"
+    EdgeCluster:                                            # Used when Deploy.Setting.DeployVCFEdgeCluster is true
+      Name: "{{ SiteCode }}-vcf-edge-cluster"
+      FormFactor: MEDIUM                                    # SMALL, MEDIUM, LARGE, or XLARGE.  Supervisor and VCF Automation need at least LARGE.
+      HA_Mode: ACTIVE_STANDBY                               # ACTIVE_ACTIVE or ACTIVE_STANDBY
+      Tier0Name: "{{ SiteCode }}-vcf-t0"
+      Tier1Name: "{{ SiteCode }}-vcf-t1"
+      MTU: "{{ Net.RTEP.MTU }}"
+      Credential:
+        root:
+          Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+        admin:
+          Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+        audit:
+          Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
+      TEP:                                                  # VCF requires a different VLAN than for the TEPs of the hosts.  The RTEP network is used, because VCF does not use Federation.
+        VLAN:    "{{ Net.RTEP.VLAN }}"
+        Prefix:  "{{ Net.RTEP.IPv4.Prefix }}"
+        Gateway: "{{ Net.RTEP.IPv4.Network }}.1"
+      BGP:
+        ASN:      "{{ 65000 + Pod.Number + 1 }}"            # Must match Nested_Router.BGP.Neighbor.NSXEdges
+        PeerASN:  "{{ 65000 + Pod.Number }}"
+        Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"   # Must match Nested_Router.BGP.Neighbor.NSXEdges
+      Uplink1:
+        VLAN:   "{{ Net.NSXEdgeUplink1.VLAN }}"
+        Prefix: "{{ Net.NSXEdgeUplink1.IPv4.Prefix }}"
+        PeerIP: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.1"
+      Uplink2:
+        VLAN:   "{{ Net.NSXEdgeUplink2.VLAN }}"
+        Prefix: "{{ Net.NSXEdgeUplink2.IPv4.Prefix }}"
+        PeerIP: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.1"
     Product:
       VCFOperations:
         Credential:
@@ -1383,6 +1418,38 @@ Nested_VCFInstaller:
                 Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(74) }}"
       WorkloadvSAN:
         Datastore: "{{ SiteCode }}-wld-cluster1-ds-vsan01"
+
+      ##
+      ## NSX Edge nodes.  They are deployed when Deploy.Setting.DeployVCFEdgeCluster is true.
+      ##
+      EdgeNode1:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-edge-1.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-edge-1"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.78"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(78) }}"
+        TEP1:    "{{ Net.RTEP.IPv4.Network }}.11"
+        TEP2:    "{{ Net.RTEP.IPv4.Network }}.12"
+        Uplink1: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.2"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
+        Uplink2: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.2"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
+      EdgeNode2:
+        Component:
+          Appliance:
+            FQDN: "{{ SiteCode }}-vcf-edge-2.{{ Common.DNS.Domain }}"
+            VMName: "{{ SiteCode }}-vcf-edge-2"
+            Address:
+              IPv4:
+                Address: "{{ Net.Management.IPv4.Network }}.79"
+              IPv6:
+                Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(79) }}"
+        TEP1:    "{{ Net.RTEP.IPv4.Network }}.13"
+        TEP2:    "{{ Net.RTEP.IPv4.Network }}.14"
+        Uplink1: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.3"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
+        Uplink2: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.3"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
 
       Hosts:
         - VMName: "{{ SiteCode }}-vcf-esx-1"

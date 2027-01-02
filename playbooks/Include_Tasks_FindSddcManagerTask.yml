@@ -1,0 +1,41 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_FindSddcManagerTask.yml
+##
+##    Purpose: Looks for an SDDC Manager task that creates an object, and that is running or failed.  The latest one is used.
+##
+##  Variables: TaskTitle     - Word in the type or name of the task, in lower case (i.e. domain)
+##             TaskNames     - Names or IDs, of which one must be mentioned in the task
+##             sddcmgr_token - API access token (see Include_Tasks_GetSddcManagerToken.yml)
+##
+##    Returns: ExistingTask - The task, or an empty dictionary
+##
+---
+- name: Get the SDDC Manager tasks
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}/v1/tasks?pageSize=100
+    validate_certs: false
+    timeout: 120
+    method: GET
+    headers:
+      Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: sddcmgr_tasks
+
+- name: Select the task which is running or failed
+  ansible.builtin.set_fact:
+    ExistingTask: |-
+      {%- set Found = namespace(Task={}) -%}
+      {%- set Names = TaskNames | map('regex_escape') | join('|') -%}
+      {%- for Task in (sddcmgr_tasks.json | default({}, true)).elements | default([], true) -%}
+      {%-   set Title = (Task.type | default('', true) ~ ' ' ~ Task.name | default('', true)) | lower -%}
+      {%-   if TaskTitle in Title and Title is search('creat|add|deploy')
+               and Task | to_json is search('(^|[^A-Za-z0-9_-])(' ~ Names ~ ')($|[^A-Za-z0-9_-])')
+               and Task.status | default('', true) | upper | replace(' ', '_') in ['PENDING', 'IN_PROGRESS', 'FAILED', 'COMPLETED_WITH_FAILURE']
+               and Task.creationTimestamp | default('', true) >= Found.Task.creationTimestamp | default('', true) -%}
+      {%-     set Found.Task = Task -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ Found.Task }}

@@ -3356,6 +3356,14 @@
     - ```templates/VCF_WorkloadDomain.j2```
     - ```templates/VCF_WorkloadDomain_Hosts.j2```
     - ```templates/VCF_WorkloadDomain_NetworkPool.j2```
+  - An NSX Edge cluster which peers with the Pod router using BGP can be deployed in VCF by setting ```Deploy.Setting.DeployVCFEdgeCluster``` to ```true``` in ```config_sample.yml```.  (NOT YET TESTED with an SDDC Manager)
+  - ```config_sample.yml```: Added the names and addresses of the NSX Edge nodes.  This uses .78 and .79 on the Management network, and .11 to .14 on the RTEP network.  The MTU of the RTEP and NSX Edge uplink networks is 9000 if the NSX Edge cluster is deployed.
+  - ```config_sample.yml``` and ```templates/vyos_router.j2```: Added an optional BGP password for the NSX Edge neighbors.
+  - ```playbooks/ValidateConfiguration.yml```: Added checks for the NSX Edge cluster and the BGP neighbors of the Pod router.
+  - New files for the NSX Edge cluster:
+    - ```playbooks/DeployVcfEdgeCluster.yml```
+    - ```playbooks/Include_Tasks_FindSddcManagerTask.yml``` (also used by ```playbooks/DeployVcfWorkloadDomain.yml```)
+    - ```templates/VCF_EdgeCluster.j2```
   - Be sure to update your:
     - ```config.yml```
     - ```software.yml```
