@@ -51,6 +51,7 @@ Deploy:
   Product:
     Type: {{ Deploy.Product.Type }}
     VCF:
+      Version: "{{ Deploy.Product.VCF.Version }}"
       DeploymentModel: {{ Deploy.Product.VCF.DeploymentModel }}
       Automation:
         Deploy: {{ Deploy.Product.VCF.Automation.Deploy }}

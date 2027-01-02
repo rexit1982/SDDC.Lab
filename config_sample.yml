@@ -78,6 +78,7 @@ Deploy:
 
     ## VCF and VVF.  The other types ignore these settings.
     VCF:
+      Version: '9.1.2'                                    # Version - VCF or VVF version to deploy, '9.1.2' or '9.0.0'.  It selects the VCF Installer and ESX from the software repository (software.yml), so the versions in Deploy.Software are not used for those.
       DeploymentModel: Simple                             # Simple = One node for each component (at least 3 management hosts)
                                                           # HA     = Several nodes for NSX and VCF Operations (at least 4 management hosts)
       Automation:
@@ -144,7 +145,7 @@ Deploy:
     ESXi:                                                 # Label used for selection of which template to use during deployment (templates.yml)
       Vendor:  VMware                                     # Indicates software vendor  you want to deploy from the software repository (software.yml)
       Product: ESXi                                       # Indicates software product you want to deploy from the software repository (software.yml)
-      Version: '8.00U3B'                                  # Indicates which software version you want to deploy from the software repository (software.yml)
+      Version: '8.00U3B'                                  # Not used by VCF and VVF, see Deploy.Product.VCF.Version.  Indicates which software version you want to deploy from the software repository (software.yml)
       Patch:   false
       Config:  "KS.CFG"
       Installer: "{{ SiteCode }}-Installer-ESXi"
@@ -200,7 +201,7 @@ Deploy:
     VCFInstaller:                                         # Label used for selection of which template to use during deployment (templates.yml)
       Vendor:  VMware                                     # Indicates software vendor  you want to deploy from the software repository (software.yml)
       Product: VCFInstaller                               # Indicates software product you want to deploy from the software repository (software.yml)
-      Version: '9.0.0'                                    # Indicates which software version you want to deploy from the software repository (software.yml)
+      Version: '9.0.0'                                    # Not used by VCF and VVF, see Deploy.Product.VCF.Version.  Indicates which software version you want to deploy from the software repository (software.yml)
       Patch:   false
       Config:  "{{ SiteCode }}-VCFInstaller"
       Installer: "{{ SiteCode }}-VCFInstaller"
@@ -361,6 +362,7 @@ TargetConfig:
     Password: "{{ Common.Password.Physical }}"
     vSwitch: "{{ SiteCode }}-vSwitch"
     vSwitchVersion: ''
+    vSwitchUplinks: ''
     DataCenter: ha-datacenter
     Cluster: ''
     Datastore: Local_VMs                                                      # Datastore - The datastore connected to your physicsal ESXi host
@@ -382,6 +384,7 @@ TargetConfig:
     Password: "{{ Common.Password.Physical }}"                                # Password - Password used by User to authenticate to the physical vCenter Server
     vSwitch: SDDCLab_vDS                                                      # vSwitch - Name of the vDS which is automatically provisioned by the playbooks, and where all the Pod Port-Groups are crated
     vSwitchVersion: 8.0.3                                                     # vSwitchVersion - vDS version used for the given vSwitch.  If not running v8.0 Update 3 (or later), change to the version your environment supports.
+    vSwitchUplinks: 1                                                         # vSwitchUplinks - Number of uplinks of the vDS.  The playbooks apply this to an existing vDS too, so do not set it lower than the number of uplinks in use.
     DataCenter: SDDC                                                          # DataCenter - Defines under which DataCenter object the lab Pod's are deployed
     Cluster: Lab-Cluster                                                      # Cluster - Defines which vSphere cluster within DataCenter the lab Pod's are deployed
     Datastore: Shared_VMs                                                     # Datastore - Defines Which datastore should the nested lab Pod VMs be placed
@@ -419,6 +422,7 @@ Target:
   Password:       "{{ TargetConfig[TargetConfig.Deployment].Password }}"
   vSwitch:        "{{ TargetConfig[TargetConfig.Deployment].vSwitch }}"
   vSwitchVersion: "{{ TargetConfig[TargetConfig.Deployment].vSwitchVersion }}"
+  vSwitchUplinks: "{{ TargetConfig[TargetConfig.Deployment].vSwitchUplinks }}"
   DataCenter:     "{{ TargetConfig[TargetConfig.Deployment].DataCenter }}"
   Cluster:        "{{ TargetConfig[TargetConfig.Deployment].Cluster }}"
   Datastore:      "{{ TargetConfig[TargetConfig.Deployment].Datastore }}"
@@ -706,7 +710,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-01-1"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
+          Password: &NSXEdgePassword "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password of all NSX Edge neighbors.  VCF requires one.
           IPv4:
             Address: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.2"
           IPv6:
@@ -714,7 +718,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-01-2"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
+          Password: *NSXEdgePassword
           IPv4:
             Address: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.2"
           IPv6:
@@ -722,7 +726,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-02-1"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
+          Password: *NSXEdgePassword
           IPv4:
             Address: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.3"
           IPv6:
@@ -730,7 +734,7 @@ Nested_Router:
         - Name: "{{ SiteCode }}-t0-edgevm-02-2"
           ASN: "{% if Deploy.Product.NSXT.Federation.Deploy %}{{ 65000 + (Deploy.Product.NSXT.GlobalManager.PodNumber|int) + 1 }}{% else %}{{ 65000 + Pod.Number + 1 }}{% endif %}"
           SendDefault: true
-          Password: "{{ Common.Password.Nested ~ Common.Password.Nested if Deploy.Product.VCF.EdgeCluster.Deploy else '' }}"      # BGP password.  VCF requires one.
+          Password: *NSXEdgePassword
           IPv4:
             Address: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.3"
           IPv6:
@@ -1075,17 +1079,17 @@ Nested_VCFInstaller:
         Prefix:  "{{ Net.RTEP.IPv4.Prefix }}"
         Gateway: "{{ Net.RTEP.IPv4.Network }}.1"
       BGP:
-        ASN:      "{{ 65000 + Pod.Number + 1 }}"            # Must match Nested_Router.BGP.Neighbor.NSXEdges
-        PeerASN:  "{{ 65000 + Pod.Number }}"
-        Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"   # Must match Nested_Router.BGP.Neighbor.NSXEdges
+        ASN:      "{{ Nested_Router.BGP.Neighbor.NSXEdges[0].ASN }}"
+        PeerASN:  "{{ Nested_Router.BGP.ASN }}"
+        Password: "{{ Nested_Router.BGP.Neighbor.NSXEdges[0].Password }}"
       Uplink1:
         VLAN:   "{{ Net.NSXEdgeUplink1.VLAN }}"
         Prefix: "{{ Net.NSXEdgeUplink1.IPv4.Prefix }}"
-        PeerIP: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.1"
+        PeerIP: "{{ Nested_Router.Interface.NSXEdgeUplink1.IPv4.Address }}"
       Uplink2:
         VLAN:   "{{ Net.NSXEdgeUplink2.VLAN }}"
         Prefix: "{{ Net.NSXEdgeUplink2.IPv4.Prefix }}"
-        PeerIP: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.1"
+        PeerIP: "{{ Nested_Router.Interface.NSXEdgeUplink2.IPv4.Address }}"
     Product:
       VCFOperations:
         Credential:
@@ -1442,8 +1446,8 @@ Nested_VCFInstaller:
                 Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(78) }}"
         TEP1:    "{{ Net.RTEP.IPv4.Network }}.11"
         TEP2:    "{{ Net.RTEP.IPv4.Network }}.12"
-        Uplink1: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.2"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
-        Uplink2: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.2"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
+        Uplink1: "{{ Nested_Router.BGP.Neighbor.NSXEdges[0].IPv4.Address }}"
+        Uplink2: "{{ Nested_Router.BGP.Neighbor.NSXEdges[1].IPv4.Address }}"
       EdgeNode2:
         Component:
           Appliance:
@@ -1456,8 +1460,8 @@ Nested_VCFInstaller:
                 Address: "{{ Net.Management.IPv6.Network }}::{{ '%04x'|format(79) }}"
         TEP1:    "{{ Net.RTEP.IPv4.Network }}.13"
         TEP2:    "{{ Net.RTEP.IPv4.Network }}.14"
-        Uplink1: "{{ Net.NSXEdgeUplink1.IPv4.Network }}.3"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
-        Uplink2: "{{ Net.NSXEdgeUplink2.IPv4.Network }}.3"     # Must match Nested_Router.BGP.Neighbor.NSXEdges
+        Uplink1: "{{ Nested_Router.BGP.Neighbor.NSXEdges[2].IPv4.Address }}"
+        Uplink2: "{{ Nested_Router.BGP.Neighbor.NSXEdges[3].IPv4.Address }}"
 
       Hosts:
         - VMName: "{{ SiteCode }}-vcf-esx-1"
@@ -1467,7 +1471,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
+          HardwareSettings: &VCFManagementHost          # Size of every management host.  To give one host another size, replace its reference with its own settings.
             CPU: 24
             CoresPerSocket: 24
             Memory: 98304
@@ -1497,14 +1501,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
-            CPU: 24
-            CoresPerSocket: 24
-            Memory: 98304
-            Shares: "{{ Common.DeploymentSetting.Hardware.Memory.Shares }}"
-            ReserveAllGuestMemory: "{{ Common.DeploymentSetting.Hardware.Memory.ReserveAllGuestMemory }}"
-            BootDiskSize: 32
-            CapacityDiskSize: 500
+          HardwareSettings: *VCFManagementHost
           vmk:
             vmk0:
               PortGroup: "{{ Nested_vCenter.Networking.vSwitch.PortGroup.Management.Name }}"
@@ -1527,14 +1524,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
-            CPU: 24
-            CoresPerSocket: 24
-            Memory: 98304
-            Shares: "{{ Common.DeploymentSetting.Hardware.Memory.Shares }}"
-            ReserveAllGuestMemory: "{{ Common.DeploymentSetting.Hardware.Memory.ReserveAllGuestMemory }}"
-            BootDiskSize: 32
-            CapacityDiskSize: 500
+          HardwareSettings: *VCFManagementHost
           vmk:
             vmk0:
               PortGroup: "{{ Nested_vCenter.Networking.vSwitch.PortGroup.Management.Name }}"
@@ -1557,14 +1547,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
-            CPU: 24
-            CoresPerSocket: 24
-            Memory: 98304
-            Shares: "{{ Common.DeploymentSetting.Hardware.Memory.Shares }}"
-            ReserveAllGuestMemory: "{{ Common.DeploymentSetting.Hardware.Memory.ReserveAllGuestMemory }}"
-            BootDiskSize: 32
-            CapacityDiskSize: 500
+          HardwareSettings: *VCFManagementHost
           vmk:
             vmk0:
               PortGroup: "{{ Nested_vCenter.Networking.vSwitch.PortGroup.Management.Name }}"
@@ -1587,7 +1570,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
+          HardwareSettings: &VCFWorkloadHost            # Size of every workload domain host
             CPU: 24
             CoresPerSocket: 24
             Memory: 98304
@@ -1617,14 +1600,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
-            CPU: 24
-            CoresPerSocket: 24
-            Memory: 98304
-            Shares: "{{ Common.DeploymentSetting.Hardware.Memory.Shares }}"
-            ReserveAllGuestMemory: "{{ Common.DeploymentSetting.Hardware.Memory.ReserveAllGuestMemory }}"
-            BootDiskSize: 32
-            CapacityDiskSize: 500
+          HardwareSettings: *VCFWorkloadHost
           vmk:
             vmk0:
               PortGroup: "{{ Nested_vCenter.Networking.vSwitch.PortGroup.Management.Name }}"
@@ -1647,14 +1623,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
-            CPU: 24
-            CoresPerSocket: 24
-            Memory: 98304
-            Shares: "{{ Common.DeploymentSetting.Hardware.Memory.Shares }}"
-            ReserveAllGuestMemory: "{{ Common.DeploymentSetting.Hardware.Memory.ReserveAllGuestMemory }}"
-            BootDiskSize: 32
-            CapacityDiskSize: 500
+          HardwareSettings: *VCFWorkloadHost
           vmk:
             vmk0:
               PortGroup: "{{ Nested_vCenter.Networking.vSwitch.PortGroup.Management.Name }}"
@@ -1677,14 +1646,7 @@ Nested_VCFInstaller:
           User: root
           Password: "{{ Common.Password.Nested }}{{ Common.Password.Nested }}"
           EnableSSH: "{{ Deploy.Setting.EnableSSH }}"
-          HardwareSettings:
-            CPU: 24
-            CoresPerSocket: 24
-            Memory: 98304
-            Shares: "{{ Common.DeploymentSetting.Hardware.Memory.Shares }}"
-            ReserveAllGuestMemory: "{{ Common.DeploymentSetting.Hardware.Memory.ReserveAllGuestMemory }}"
-            BootDiskSize: 32
-            CapacityDiskSize: 500
+          HardwareSettings: *VCFWorkloadHost
           vmk:
             vmk0:
               PortGroup: "{{ Nested_vCenter.Networking.vSwitch.PortGroup.Management.Name }}"
