@@ -123,7 +123,8 @@
       ansible.builtin.replace:
         dest: "{{ Target.TempFolder }}/{{ Deploy.Software.ESXi.Installer }}/BOOT.CFG"
         regexp: 'kernelopt=.*'
-        replace: 'kernelopt=ks=cdrom:/{{ Deploy.Software.ESXi.Config }}'
+        # allowLegacyCPU lets ESX 9 install on physical CPUs it no longer supports, such as Intel Broadwell.  Other CPUs are not affected.
+        replace: 'kernelopt=ks=cdrom:/{{ Deploy.Software.ESXi.Config }} allowLegacyCPU=true'
 
     - name: Create a directory for each nested ESX host
       ansible.builtin.file:
