@@ -20,12 +20,9 @@
     force_basic_auth: "{{ local_depotuser | length > 0 }}"
     return_content: true
   vars: &DepotVars
-    local_depotbyurl: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) | length > 0 }}"
-    local_depoturl: "{{ (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL if local_depotbyurl
-                         else 'https://' ~ Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN ~ ':' ~ Nested_VCFInstaller.DepotSettings.OfflineDepot.Port)
-                        | regex_replace('/+$', '') }}"
-    local_depotuser: "{{ '' if local_depotbyurl else Nested_VCFInstaller.DepotSettings.OfflineDepot.Username }}"
-    local_depotpassword: "{{ '' if local_depotbyurl else Nested_VCFInstaller.DepotSettings.OfflineDepot.Password }}"
+    local_depoturl: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | regex_replace('/+$', '') }}"
+    local_depotuser: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) if local_depoturl.startswith('https://') else '' }}"
+    local_depotpassword: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Password | default('', true) if local_depotuser else '' }}"
   register: vcfdepot_catalog
   failed_when: false
 

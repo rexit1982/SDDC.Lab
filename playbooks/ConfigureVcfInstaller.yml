@@ -107,7 +107,7 @@
       ansible.builtin.include_tasks: Include_Tasks_GetVcfActivationCode.yml
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
+        - not Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - Deploy.Software.VCFInstaller.Version is version('9.1', '>=')
 
     - name: Configure online depot
@@ -133,7 +133,7 @@
         status_code: 202
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
+        - not Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - not VCFDepotConnected | default(false)
 
     - name: Configure offline depot
@@ -146,11 +146,11 @@
           Authorization: "Bearer {{ vcfinst_token.json.accessToken }}"
         body_format: json
         body: |
-          {% if Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) %}
+          {% if not local_depotlogin %}
           {
               "depotConfiguration": {
                   "isOfflineDepot": true,
-                  "url": "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL }}"
+                  "url": "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | regex_replace('/+$', '') }}"
               }
           }
           {% else %}
@@ -160,14 +160,16 @@
                   "password": "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Password }}"
               },
               "depotConfiguration": {
-                  "hostname": "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN }}",
+                  "hostname": "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | urlsplit('hostname') }}",
                   "isOfflineDepot": true,
-                  "port": {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Port }}
+                  "port": {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | urlsplit('port') or 443 }}
               }
           }
           {% endif %}
         return_content: true
         status_code: 202
+      vars:
+        local_depotlogin: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL.startswith('https://') and Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) | length > 0 }}"
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
@@ -184,9 +186,7 @@
         return_content: true
         status_code: 200
       vars:
-        local_depotaccounts: "{{ ['vmwareAccount'] if Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
-                                else ['offlineAccount', 'vmwareAccount'] if Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)
-                                else ['offlineAccount'] }}"
+        local_depotaccounts: "{{ ['offlineAccount', 'vmwareAccount'] if Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure else ['vmwareAccount'] }}"
       register: vcfinstaller_depotconnection_check
       until: vcfinstaller_depotconnection_check.json | default({}, true) | dict2items | selectattr('key', 'in', local_depotaccounts)
              | selectattr('value.status', 'defined') | selectattr('value.status', 'equalto', 'DEPOT_CONNECTION_SUCCESSFUL') | list | length > 0
@@ -194,7 +194,6 @@
       delay: 60
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure or Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
 
     - name: Wait 5 minutes for the VCF Installer binary database to initialize
       ansible.builtin.pause:

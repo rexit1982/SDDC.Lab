@@ -1001,19 +1001,15 @@ Nested_VCFInstaller:
           Prefix:  "{{ Net.Management.IPv6.Prefix }}"
 
   DepotSettings:
-    OnlineDepot:
-      Configure: true
     OfflineDepot:
-      Configure: false
-      URL:                                                # Use this for a depot without a login (i.e. http://192.168.1.10:80).  FQDN, Port, Username, and Password are then ignored.  Requires VCF 9.1.1 or later.
-      FQDN: "{{ SiteCode }}-depot.{{ Common.DNS.Domain }}"  # Can also be an IP address.  VCF 9.1.1 and later do not accept names that end with .lab, .local, or .internal.
-      Port: 443
-      Username: vmware
-      Password: "{{ Common.Password.Nested }}"
+      Configure: false                                    # true = Use your own offline depot.  false = Use the online depot of Broadcom.  The settings below are only used by the offline depot.
+      URL:                                                # Web server of the offline depot, such as http://192.168.1.10.  Add the port if it is not the standard one (i.e. http://192.168.1.10:8080).  VCF 9.1.1 and later do not accept names that end with .lab, .local, or .internal.
+      Username:                                           # Leave Username and Password empty if the depot has no login.  A login is only used with https.  VCF 9.0 requires https and a login.
+      Password:
 
   BinaryManagement:                                       # The VCF Installer provides the list of binaries which belong to the VCF release
     ReleaseVersion: "{{ Deploy.Software.VCFInstaller.Version }}.0"
-    Exclude: []                                           # Names of components not to download (i.e. [VRA]).  A component used by the VCF deployment is required.
+    Exclude: []                                           # Optional names of other components not to download.  A component used by the VCF deployment is required.  VCF Automation (VRA) is skipped automatically if IncludeVCFAutomation is false.
 
   Deploy:
     WorkflowType: VCF                                       # VCF (VMware Cloud Foundation) or VVF (VMware vSphere Foundation, which has no NSX, SDDC Manager, or VCF Automation)
