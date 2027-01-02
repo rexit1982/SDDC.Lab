@@ -92,6 +92,15 @@
         state: directory
         mode: "755"
 
+    - name: Get the ESX ISO from the offline depot, if it is not in the software directory
+      ansible.builtin.include_tasks: Include_Tasks_GetInstallerFile.yml
+      vars:
+        InstallerFile:
+          Directory: "{{ Deploy.Software.ESXi.Directory }}"
+          File: "{{ Deploy.Software.ESXi.File }}"
+          Component: ESX_HOST
+        InstallerDownload: true
+
     - name: Extract ESXi ISO
       ansible.builtin.command: "xorriso -osirrox on -indev {{ Deploy.Software.ESXi.Directory }}/{{ Deploy.Software.ESXi.File }} \
                                 -extract / {{ isoextractpoint }}"

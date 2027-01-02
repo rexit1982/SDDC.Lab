@@ -703,6 +703,17 @@
         follow: false
       register: esxi_installer
 
+    - name: Check if ESX Installer file exists on the offline depot
+      ansible.builtin.include_tasks: Include_Tasks_GetInstallerFile.yml
+      vars:
+        InstallerFile:
+          Directory: "{{ Deploy.Software.ESXi.Directory }}"
+          File: "{{ Deploy.Software.ESXi.File }}"
+          Component: ESX_HOST
+        InstallerDownload: false
+      when:
+        - Deploy.Product.Type in ['VCF', 'VVF']
+
     - name: Verify ESXi Installer exists
       ansible.builtin.pause:
         seconds: 5
@@ -712,16 +723,21 @@
                         Issue: ESXi installer file could not be found at specified path
 
             Full Path To File: {{ Deploy.Software.ESXi.Directory }}/{{ Deploy.Software.ESXi.File }}
+            {% if Deploy.Product.Type in ['VCF', 'VVF'] and Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure %}
+            It was not found on the offline depot in PROD/COMP/ESX_HOST either.
+            {% endif %}
 
           =================================================================================================
       when:
         - esxi_installer.stat.isreg is not defined or not esxi_installer.stat.isreg
+        - Deploy.Product.Type not in ['VCF', 'VVF'] or not InstallerFound
 
     - name: Set flag if issue found locating ESXi installer file
       ansible.builtin.set_fact:
         issuefound: true
       when:
         - esxi_installer.stat.isreg is not defined or not esxi_installer.stat.isreg
+        - Deploy.Product.Type not in ['VCF', 'VVF'] or not InstallerFound
 
 
 ##
@@ -1349,14 +1365,14 @@
 ##
 ## Verify VCF Installer installation files exist
 ##
-    - name: Check if VCF Installer file exists
-      ansible.builtin.stat:
-        path: "{{ Deploy.Software.VCFInstaller.Directory }}/{{ Deploy.Software.VCFInstaller.File }}"
-        get_checksum: false
-        get_attributes: false
-        get_mime: false
-        follow: false
-      register: vcf_installer
+    - name: Check if VCF Installer file exists in the software directory or on the offline depot
+      ansible.builtin.include_tasks: Include_Tasks_GetInstallerFile.yml
+      vars:
+        InstallerFile:
+          Directory: "{{ Deploy.Software.VCFInstaller.Directory }}"
+          File: "{{ Deploy.Software.VCFInstaller.File }}"
+          Component: SDDC_MANAGER_VCF
+        InstallerDownload: false
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Deploy.Product.Type != 'ESXiOnly'
@@ -1370,20 +1386,23 @@
                         Issue: VCF Installer file could not be found at specified path
 
             Full Path To File: {{ Deploy.Software.VCFInstaller.Directory }}/{{ Deploy.Software.VCFInstaller.File }}
+            {% if Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure %}
+            It was not found on the offline depot in PROD/COMP/SDDC_MANAGER_VCF either.
+            {% endif %}
 
           =================================================================================================
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - vcf_installer.stat.isreg is not defined or not vcf_installer.stat.isreg
         - Deploy.Product.Type != 'ESXiOnly'
+        - not InstallerFound
 
     - name: Set flag if issue found locating VCF Installer file
       ansible.builtin.set_fact:
         issuefound: true
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - vcf_installer.stat.isreg is not defined or not vcf_installer.stat.isreg
         - Deploy.Product.Type != 'ESXiOnly'
+        - not InstallerFound
 
 ##
 ## Verify VCFImportTool installation files exist

@@ -16,9 +16,11 @@
 ##   3) Run this script on the depot server to see which files are missing, and what would be copied.
 ##   4) Run it again with "--copy" to copy the files.  Existing files with the correct size are not replaced.
 ##
-##   Only components which the VCF Installer deploys are checked.  ESX is not one of them, because SDDC.Lab installs the
-##   nested ESX hosts from its own ISO.  A component which is left out here with "--exclude" must also be listed in
-##   Nested_VCFInstaller.BinaryManagement.Exclude.
+##   Only components which the VCF Installer deploys are required.  A component which is left out here with "--exclude" must
+##   also be listed in Nested_VCFInstaller.BinaryManagement.Exclude.
+##
+##   The ESX ISO is optional.  If it is on the depot, in PROD/COMP/ESX_HOST, SDDC.Lab downloads it from there for the nested
+##   ESX hosts.  Otherwise it must be in the software directory of SDDC.Lab.
 ##
 ##   The web root of the depot must be the directory which contains PROD.
 ##   Only Python 3.6 or later is required.  The script ends with exit code 0 if the depot is complete, and 1 if it is not.
@@ -159,6 +161,16 @@ def find_downloads(directory):
     return found
 
 
+def esx_files(catalog, versions, release, names):
+    """ESX ISO files of the release according to the catalog, or else according to the names of the available files."""
+    listed = [item for item in required_files(catalog, versions, {"ESX_HOST"})[0] if item[1].endswith(".iso")]
+    if listed:
+        return listed
+    prefix = "VMware-VMvisor-Installer-{}.".format(release)
+    return [("ESX_HOST", "PROD/COMP/ESX_HOST/" + name, None)
+            for name in sorted(names) if name.startswith(prefix) and name.endswith(".iso")]
+
+
 def matches(actual, expected):
     return actual is not None and (expected is None or actual == -1 or actual == int(expected))
 
@@ -220,7 +232,11 @@ def main():
     if without:
         print("NOT LISTED   The catalog has no installation files for: {}".format(", ".join(without)))
 
-    for _, path, expected in files:
+    esx = esx_files(catalog, versions, args.release, set(downloads) | set(present))
+    optional = {path for _, path, _ in esx} - {path for _, path, _ in files}
+    absent = [] if esx else ["PROD/COMP/ESX_HOST/VMware-VMvisor-Installer-{}.<build>.x86_64.iso  (not in the catalog, so it can "
+                             "not be checked over the network)".format(args.release)]
+    for _, path, expected in files + [item for item in esx if item[1] in optional]:
         name = os.path.basename(path)
         actual = depot.size(path)
         if matches(actual, expected):
@@ -239,6 +255,9 @@ def main():
         elif actual is not None:
             print("WRONG SIZE   {}".format(path))
             wrong.append("{}  ({} bytes instead of {})".format(path, actual, expected))
+        elif path in optional:
+            print("OPTIONAL     {}".format(path))
+            absent.append(path)
         else:
             print("MISSING      {}".format(path))
             note = ""
@@ -259,6 +278,10 @@ def main():
             print("\n{} ({}):".format(title, len(paths)))
             for path in paths:
                 print("  {}".format(path))
+    if absent:
+        print("\nNot found, but optional.  Without it, the ESX ISO must be in the software directory of SDDC.Lab:")
+        for path in absent:
+            print("  {}".format(path))
     if missing or wrong or waiting or without:
         print("\nThe depot is NOT complete.")
         return 1

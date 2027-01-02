@@ -547,6 +547,8 @@ If you use the online depot:
 
 If you use an offline depot, set ```OfflineDepot.URL``` to its web server, such as ```http://192.168.1.10```.  Add the port only if it is not the standard one, such as ```http://192.168.1.10:8080```.  With VCF 9.1, use the IP address, or a name that does not end with .lab, .local, or .internal.  Set ```Username``` and ```Password``` if the depot has a login, which requires https.  VCF 9.0 only works with https and a login.  The web root must be the directory which contains ```PROD```.  If you download the files by hand, ```utils/Util_VcfOfflineDepot.py``` copies them to the correct directories of the depot, and lists the files which are missing.
 
+SDDC.Lab uses the VCF Installer OVA and the ESX ISO from your software directory (```/Software``` by default).  If one of them is not there, it is downloaded from the offline depot to that directory.  The OVA is part of every complete depot, in ```PROD/COMP/SDDC_MANAGER_VCF```.  The VCF Installer does not need the ESX ISO, so add that to ```PROD/COMP/ESX_HOST``` yourself.  The file names must match those in ```software.yml```.  The user who runs the playbooks needs write access to the software directory.
+
 ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
 ```Deploy.Product.VCF.DeploymentModel``` selects the size of the management domain:

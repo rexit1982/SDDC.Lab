@@ -1,0 +1,96 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_GetInstallerFile.yml
+##
+##    Purpose: Checks if an installer file exists in the software directory, or else on the offline depot.  If it is only on the
+##             offline depot, it can also be downloaded to the software directory.  An existing file is never replaced.
+##
+##  Variables: InstallerFile     - Directory and File in the software directory, and Component, which is the directory of
+##                                 the offline depot below PROD/COMP (SDDC_MANAGER_VCF or ESX_HOST)
+##             InstallerDownload - Set to true to download the file if needed, and to stop if it can not be found
+##
+##     Result: InstallerFound    - Indicates if the file exists in one of both places
+##
+---
+- name: Check if the installer file exists in the software directory
+  ansible.builtin.stat:
+    path: "{{ InstallerFile.Directory }}/{{ InstallerFile.File }}"
+    get_checksum: false
+    get_attributes: false
+    get_mime: false
+    follow: true
+  register: installerfile_local
+
+- name: Check if the installer file exists on the offline depot
+  ansible.builtin.uri:
+    url: "{{ local_depoturl }}/PROD/COMP/{{ InstallerFile.Component }}/{{ InstallerFile.File }}"
+    validate_certs: false
+    timeout: 30
+    method: HEAD
+    url_username: "{{ local_depotuser }}"
+    url_password: "{{ local_depotpassword }}"
+    force_basic_auth: "{{ local_depotuser | length > 0 }}"
+  vars: &DepotVars
+    local_depoturl: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) | regex_replace('/+$', '') }}"
+    local_depotuser: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) if local_depoturl.startswith('https://') else '' }}"
+    local_depotpassword: "{{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Password | default('', true) if local_depotuser else '' }}"
+  register: installerfile_depot
+  failed_when: false
+  when:
+    - not installerfile_local.stat.isreg | default(false)
+    - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+
+- name: Determine if the installer file was found
+  ansible.builtin.set_fact:
+    InstallerFound: "{{ installerfile_local.stat.isreg | default(false) or installerfile_depot.status | default(0) == 200 }}"
+
+- name: Stop if the installer file was not found
+  ansible.builtin.fail:
+    msg: >-
+      {{ InstallerFile.File }} was not found in {{ InstallerFile.Directory }}
+      {%- if Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure %}, or on the offline depot in PROD/COMP/{{ InstallerFile.Component }}{% endif %}.
+  when:
+    - InstallerDownload
+    - not InstallerFound
+
+- name: Download the installer file from the offline depot
+  when:
+    - InstallerDownload
+    - not installerfile_local.stat.isreg | default(false)
+  block:
+    - name: Create the software directory
+      ansible.builtin.file:
+        path: "{{ InstallerFile.Directory }}"
+        state: directory
+        mode: "755"
+
+    - name: Download the installer file (this can take several minutes)
+      ansible.builtin.get_url:
+        url: "{{ local_depoturl }}/PROD/COMP/{{ InstallerFile.Component }}/{{ InstallerFile.File }}"
+        dest: "{{ InstallerFile.Directory }}/{{ InstallerFile.File }}"
+        tmp_dest: "{{ InstallerFile.Directory }}"
+        mode: "644"
+        validate_certs: false
+        timeout: 60
+        url_username: "{{ local_depotuser }}"
+        url_password: "{{ local_depotpassword }}"
+        force_basic_auth: "{{ local_depotuser | length > 0 }}"
+      vars: *DepotVars
+      register: installerfile_download
+
+    - name: Verify the size of the downloaded file
+      when:
+        - installerfile_depot.content_length | default(0) | int > 0
+        - installerfile_download.size | default(0) | int != installerfile_depot.content_length | int
+      block:
+        - name: Delete the incomplete file
+          ansible.builtin.file:
+            path: "{{ InstallerFile.Directory }}/{{ InstallerFile.File }}"
+            state: absent
+
+        - name: Stop because the download is incomplete
+          ansible.builtin.fail:
+            msg: >-
+              The download of {{ InstallerFile.File }} is incomplete ({{ installerfile_download.size | default(0) }} of
+              {{ installerfile_depot.content_length }} bytes).  Run the playbook again.
