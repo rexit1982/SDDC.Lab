@@ -551,6 +551,8 @@ SDDC.Lab uses the VCF Installer OVA and the ESX ISO from your software directory
 
 ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
+VCF 9 no longer supports some older physical CPUs, such as Intel Broadwell (Xeon E5 v4).  SDDC.Lab starts the nested ESX hosts with ```allowLegacyCPU=true```, so that ESX can be installed on them.
+
 ```Deploy.Product.VCF.DeploymentModel``` selects the size of the management domain:
 
 | Component | ```Simple``` | ```HA``` |
