@@ -1331,32 +1331,67 @@
         - (Nested_Router.BGP.Neighbor.NSXEdges | selectattr('IPv4.Address', 'in', [Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode1.Uplink2, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink1, Nested_VCFInstaller.Deploy.Product.EdgeNode2.Uplink2]) | selectattr('Password', 'defined') | selectattr('Password', 'equalto', Nested_VCFInstaller.Deploy.EdgeCluster.BGP.Password) | selectattr('ASN', 'in', [Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | string, Nested_VCFInstaller.Deploy.EdgeCluster.BGP.ASN | int]) | list | length) != 4
 
 ##
-## Verify exactly one VCF Installer depot is configured
+## Verify the URL of the offline depot is valid
 ##
-    - name: Verify exactly one VCF Installer depot is configured
+    - name: Verify the URL of the offline depot is valid
       ansible.builtin.pause:
         seconds: 5
         prompt: |
           =================================== Configuration Issue Found ===================================
 
-                        Issue: Set either OnlineDepot.Configure or OfflineDepot.Configure to true, but not both.
+            Issue: The offline depot needs a URL, such as http://192.168.1.10, or http://192.168.1.10:8080 if it does not use the
+                   standard port.  The web root of the depot must be the directory which contains PROD.
 
-            Online depot: {{ Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure }}
-            Offline depot: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure }}
+            Nested_VCFInstaller.DepotSettings.OfflineDepot.URL: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) }}
+            Nested_VCFInstaller.DepotSettings.OfflineDepot.Username: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) }}
 
           =================================================================================================
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure == Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) is not search('^https?://[^/:\s]+(:[0-9]+)?/*$')
 
-    - name: Set flag if issue found - Verify exactly one VCF Installer depot is configured
+    - name: Set flag if issue found - Verify the URL of the offline depot is valid
       ansible.builtin.set_fact:
         issuefound: true
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure == Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - not Deploy.Setting.DeployESXiOnly
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) is not search('^https?://[^/:\s]+(:[0-9]+)?/*$')
+
+##
+## Verify VCF 9.0 can use the offline depot
+##
+    - name: Verify VCF 9.0 can use the offline depot
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: VCF 9.0 requires an offline depot with https and a login.
+
+            Nested_VCFInstaller.DepotSettings.OfflineDepot.URL: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) }}
+            Nested_VCFInstaller.DepotSettings.OfflineDepot.Username: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) }}
+
+          =================================================================================================
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
+        - not (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)).startswith('https://') or Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) | length == 0
+
+    - name: Set flag if issue found - Verify VCF 9.0 can use the offline depot
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Product.VCFInstaller.Deploy
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
+        - not Deploy.Setting.DeployESXiOnly
+        - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
+        - not (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)).startswith('https://') or Nested_VCFInstaller.DepotSettings.OfflineDepot.Username | default('', true) | length == 0
 
 ##
 ## Verify that Broadcom download token has been changed from the default if VCF Installer online depot is to be configured
@@ -1369,13 +1404,13 @@
 
             Issue: VCF Installer online depot can not be configured. A valid download token needs to be configured in software.yml.
 
-                      Configure VCF Installer online depot: {{ Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure }}
+                      Use offline depot: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure }}
                                    Broadcom download token: {{ Deploy.Software.VCFInstaller.DownloadToken }}
 
           =================================================================================================
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
+        - not Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - Deploy.Software.VCFInstaller.DownloadToken == "DOWNLOAD_TOKEN_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
         - not Deploy.Setting.DeployESXiOnly
@@ -1385,7 +1420,7 @@
         issuefound: true
       when:
         - Deploy.Product.VCFInstaller.Deploy
-        - Nested_VCFInstaller.DepotSettings.OnlineDepot.Configure
+        - not Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - Deploy.Software.VCFInstaller.Version is version('9.1', '<')
         - Deploy.Software.VCFInstaller.DownloadToken == "DOWNLOAD_TOKEN_AVAILABLE_ON_THE_BROADCOM_SUPPORT_PORTAL"
         - not Deploy.Setting.DeployESXiOnly
@@ -1402,15 +1437,14 @@
             Issue: VCF 9.1.1 and later do not accept an offline depot name that ends with .lab, .local, or .internal.
                    Use the IP address of the offline depot instead.
 
-            Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN }}
-             Nested_VCFInstaller.DepotSettings.OfflineDepot.URL: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) }}
+            Nested_VCFInstaller.DepotSettings.OfflineDepot.URL: {{ Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) }}
 
           =================================================================================================
       when:
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - Deploy.Software.VCFInstaller.Version is version('9.1.1', '>=')
-        - (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) or Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN)
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)
           | regex_replace('^[a-zA-Z]+://', '') | regex_replace('[:/].*$', '') | lower is search('\.(lab|local|internal)$')
         - not Deploy.Setting.DeployESXiOnly
 
@@ -1421,7 +1455,7 @@
         - Deploy.Product.VCFInstaller.Deploy
         - Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure
         - Deploy.Software.VCFInstaller.Version is version('9.1.1', '>=')
-        - (Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true) or Nested_VCFInstaller.DepotSettings.OfflineDepot.FQDN)
+        - Nested_VCFInstaller.DepotSettings.OfflineDepot.URL | default('', true)
           | regex_replace('^[a-zA-Z]+://', '') | regex_replace('[:/].*$', '') | lower is search('\.(lab|local|internal)$')
         - not Deploy.Setting.DeployESXiOnly
 

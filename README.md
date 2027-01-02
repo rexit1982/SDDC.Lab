@@ -539,13 +539,13 @@ SDDC.Lab can deploy a VCF 9 management domain inside a Pod.  To do so, change th
 | ```Deploy.Product.VCFInstaller.Deploy``` | ```true``` |
 | ```Deploy.Software.VCFInstaller.Version``` | ```'9.0.0'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
 | ```Deploy.Software.ESXi.Version``` | ```'9.00'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
-| ```Nested_VCFInstaller.DepotSettings``` | Enable either ```OnlineDepot``` or ```OfflineDepot```, but not both |
+| ```Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure``` | ```true``` for your own offline depot, or ```false``` for the online depot of Broadcom |
 
 If you use the online depot:
 * VCF 9.0: Enter your Broadcom download token in ```software.yml```.
 * VCF 9.1: The deployment pauses and displays the Software Depot ID of the new VCF Installer.  Register that ID in the [VCF Business Services console](https://vcf.broadcom.com), and enter the activation code you receive.  Every VCF Installer needs its own code.
 
-If you use an offline depot with VCF 9.1, refer to it by IP address, or by a name that does not end with .lab, .local, or .internal.  Set ```OfflineDepot.URL``` for a depot without a login, such as ```http://192.168.1.10:80```.  The web root must be the directory which contains ```PROD```.  If you download the files by hand, ```utils/Util_VcfOfflineDepot.py``` copies them to the correct directories of the depot, and lists the files which are missing.
+If you use an offline depot, set ```OfflineDepot.URL``` to its web server, such as ```http://192.168.1.10```.  Add the port only if it is not the standard one, such as ```http://192.168.1.10:8080```.  With VCF 9.1, use the IP address, or a name that does not end with .lab, .local, or .internal.  Set ```Username``` and ```Password``` if the depot has a login, which requires https.  VCF 9.0 only works with https and a login.  The web root must be the directory which contains ```PROD```.  If you download the files by hand, ```utils/Util_VcfOfflineDepot.py``` copies them to the correct directories of the depot, and lists the files which are missing.
 
 ```playbooks/ValidateConfiguration.yml``` reports an issue if these settings do not match.
 
@@ -576,7 +576,7 @@ VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory.  If you include 
 
 Before the deployment starts, the VCF Installer calculates the required resources and validates the configuration.  ```playbooks/DeployVcfFleet.yml``` displays the result, and stops if the validation fails.  Set ```Nested_VCFInstaller.Deploy.IgnoreValidationErrors``` to ```true``` to deploy anyway.  The playbook then follows the deployment until it is finished.  A failed deployment is retried up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfFleet.yml``` again to continue.
 
-SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  To skip a component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
+SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  VCF Automation is skipped if ```Nested_VCFInstaller.Deploy.IncludeVCFAutomation``` is ```false```, and its files are then not needed on an offline depot (check the depot with ```--exclude VRA```).  To skip another component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
 
 #### Workload Domain
 Set ```Deploy.Setting.DeployVCFWorkloadDomain``` to ```true``` to also deploy a workload domain.  It requires VCF, and does not work with VVF.  After the management domain is finished, ```playbooks/DeployVcfWorkloadDomain.yml``` creates a network pool, commissions the hosts, validates the configuration, and deploys the workload domain with its own vCenter Server, NSX, and SSO domain:
