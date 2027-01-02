@@ -3373,6 +3373,7 @@
     - ```playbooks/Include_Tasks_FindSddcManagerTask.yml``` (also used by ```playbooks/DeployVcfWorkloadDomain.yml```)
     - ```templates/VCF_EdgeCluster.j2```
   - The nested ESX hosts of VCF and VVF now start with ```allowLegacyCPU=true```, because ESX 9 does not install on some older physical CPUs, such as Intel Broadwell.  Updated ```playbooks/PrepareVCFEsxISOInstaller.yml``` and ```templates/ESX_v9.x.x_Kickstart.j2```.  (NOT YET TESTED on vSphere)
+  - ```playbooks/UpdateDNS.yml```: VCF and VVF deployments now stop early if the Ansible controller can not resolve the names of the Pod.
   - Be sure to update your:
     - ```config.yml```
     - ```software.yml```

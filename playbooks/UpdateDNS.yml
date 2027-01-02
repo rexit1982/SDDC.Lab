@@ -2765,3 +2765,30 @@
         - item.0.Name | default(None) is not none
         - item.1      | default(None) is not none
         - (item.1 | ansible.utils.ipv6 | ansible.utils.ipaddr('address')) is truthy
+
+##
+## VCF and VVF deployments use the FQDNs of the Pod, so verify that the Ansible controller itself can resolve them
+##
+    - name: Check if the Ansible controller can resolve the FQDN of the VCF Installer
+      ansible.builtin.command: "getent ahosts {{ Nested_VCFInstaller.Component.Appliance.FQDN }}"
+      register: controller_dns_check
+      until: Nested_VCFInstaller.Component.Appliance.Address.IPv4.Address in controller_dns_check.stdout.split()
+      retries: 3
+      delay: 5
+      changed_when: false
+      ignore_errors: true
+      when:
+        - Deploy.Setting.UseDNS
+        - Deploy.Product.Type in ['VCF', 'VVF']
+
+    - name: Stop if the Ansible controller can not resolve the FQDN of the VCF Installer
+      ansible.builtin.fail:
+        msg: >-
+          The Ansible controller can not resolve {{ Nested_VCFInstaller.Component.Appliance.FQDN }} to
+          {{ Nested_VCFInstaller.Component.Appliance.Address.IPv4.Address }}.  The DNS server which the controller uses must forward
+          {{ Common.DNS.Domain }} to {{ Common.DNS.Server1.IPv4 }}.  Check it with
+          "getent hosts {{ Nested_VCFInstaller.Component.Appliance.FQDN }}", and then run Deploy.yml again.
+      when:
+        - Deploy.Setting.UseDNS
+        - Deploy.Product.Type in ['VCF', 'VVF']
+        - Nested_VCFInstaller.Component.Appliance.Address.IPv4.Address not in controller_dns_check.stdout.split()
