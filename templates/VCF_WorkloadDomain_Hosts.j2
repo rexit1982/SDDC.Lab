@@ -1,0 +1,16 @@
+[
+{% for Host in NewHosts %}
+  {
+    "fqdn": "{{ Host.FQDN }}",
+    "username": "{{ Host.User }}",
+    "password": "{{ Host.Password }}",
+    "storageType": "VSAN_ESA",
+{% if Deploy.Software.VCFInstaller.Version is version('9.1', '>=') %}
+    "skipHclCompatibilityPrecheck": true,
+{% endif %}{# Deploy.Software.VCFInstaller.Version #}
+    "networkPoolId": "{{ NetworkPoolID }}",
+    "networkPoolName": "{{ Nested_VCFInstaller.Deploy.WorkloadDomain.NetworkPool.Name }}"
+  }{% if not loop.last %},{% endif %}
+
+{% endfor %}{# Host #}
+]

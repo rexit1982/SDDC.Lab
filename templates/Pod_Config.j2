@@ -97,6 +97,7 @@ Deploy:
     DeployESXiOnly: {{ Deploy.Setting.DeployESXiOnly }}
     DeployVCF: {{ Deploy.Setting.DeployVCF }}
     VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
+    DeployVCFWorkloadDomain: {{ Deploy.Setting.DeployVCFWorkloadDomain }}
   Software:
     Options:
       UseLocalInstaller: {{ Deploy.Software.Options.UseLocalInstaller }}
@@ -290,7 +291,7 @@ Nested_SDDCManager:
 
 
 Nested_VCFInstaller:
-  {{ Nested_VCFInstaller | to_nice_yaml(indent=2, width=99999) | indent(2) }}
+  {{ Nested_VCFInstaller | to_nice_yaml(indent=2, width=99999) | regex_replace("(Deploy: )'(True|False)'", "\\1\\2") | indent(2) }}
 
 
 Nested_SSPI:

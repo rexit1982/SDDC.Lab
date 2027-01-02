@@ -1210,6 +1210,66 @@
            | selectattr('HardwareSettings.CPU', 'ge', 24) | selectattr('HardwareSettings.Memory', 'ge', 131072) | list | length) == 0
 
 ##
+## Verify a VCF workload domain can be deployed
+##
+    - name: Verify a VCF workload domain can be deployed
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: A VCF workload domain requires a VCF management domain.  Set DeployVCF to true and WorkflowType to VCF,
+                   or set DeployVCFWorkloadDomain to false.
+
+            Deploy.Setting.DeployVCFWorkloadDomain: {{ Deploy.Setting.DeployVCFWorkloadDomain }}
+            Deploy.Setting.DeployVCF: {{ Deploy.Setting.DeployVCF }}
+            Nested_VCFInstaller.Deploy.WorkflowType: {{ Nested_VCFInstaller.Deploy.WorkflowType }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCFWorkloadDomain
+        - not Deploy.Setting.DeployESXiOnly
+        - not Deploy.Setting.DeployVCF or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
+
+    - name: Set flag if issue found - Verify a VCF workload domain can be deployed
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCFWorkloadDomain
+        - not Deploy.Setting.DeployESXiOnly
+        - not Deploy.Setting.DeployVCF or Nested_VCFInstaller.Deploy.WorkflowType == 'VVF'
+
+##
+## Verify enough VCF workload domain hosts are deployed
+##
+    - name: Verify enough VCF workload domain hosts are deployed
+      ansible.builtin.pause:
+        seconds: 5
+        prompt: |
+          =================================== Configuration Issue Found ===================================
+
+            Issue: The workload domain requires at least 3 hosts with the Simple deployment model, and at least 4 with HA.
+
+            Deploy.Setting.VCFDeploymentModel: {{ Deploy.Setting.VCFDeploymentModel }}
+                         Workload hosts to be deployed: {{ Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length }}
+
+          =================================================================================================
+      when:
+        - Deploy.Setting.DeployVCF
+        - Deploy.Setting.DeployVCFWorkloadDomain
+        - not Deploy.Setting.DeployESXiOnly
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+
+    - name: Set flag if issue found - Verify enough VCF workload domain hosts are deployed
+      ansible.builtin.set_fact:
+        issuefound: true
+      when:
+        - Deploy.Setting.DeployVCF
+        - Deploy.Setting.DeployVCFWorkloadDomain
+        - not Deploy.Setting.DeployESXiOnly
+        - (Nested_VCFInstaller.Deploy.Product.Hosts | selectattr('VCFDomain', 'equalto', 'workload') | selectattr('Deploy') | list | length) < (4 if Deploy.Setting.VCFDeploymentModel == 'HA' else 3)
+
+##
 ## Verify exactly one VCF Installer depot is configured
 ##
     - name: Verify exactly one VCF Installer depot is configured

@@ -3343,6 +3343,19 @@
   - VMware vSphere Foundation (VVF) can be deployed by setting ```Nested_VCFInstaller.Deploy.WorkflowType``` to ```VVF``` in ```config_sample.yml```.  (NOT YET TESTED with a VCF Installer)
   - Added ```IgnoreValidationErrors``` and ```RetryAttempts``` to ```Nested_VCFInstaller.Deploy``` in ```config_sample.yml```.
   - ```playbooks/ValidateConfiguration.yml```: Added a check for management hosts which are too small for VCF Automation 9.1.
+  - A VCF workload domain can be deployed by setting ```Deploy.Setting.DeployVCFWorkloadDomain``` to ```true``` in ```config_sample.yml```.  (NOT YET TESTED with an SDDC Manager)
+  - ```config_sample.yml```: Added the names and addresses of the workload domain.  This uses .70 to .74 on the Management network, .171 to .178 on the vMotion and vSAN networks, and .100 to .189 on the Transport network.
+  - ```templates/Pod_Config.j2```: The ```Deploy``` setting of a VCF host can now be a variable or an expression.
+  - ```playbooks/ValidateConfiguration.yml```: Added checks for the workload domain and its number of hosts.
+  - New files for the workload domain:
+    - ```playbooks/DeployVcfWorkloadDomain.yml```
+    - ```playbooks/Include_Tasks_GetSddcManagerToken.yml```
+    - ```playbooks/Include_Tasks_ShowVcfValidation.yml``` (also used by ```playbooks/Include_Tasks_ValidateVcfSpec.yml```)
+    - ```playbooks/Include_Tasks_ValidateSddcManagerSpec.yml```
+    - ```playbooks/Include_Tasks_WaitForSddcManagerTask.yml```
+    - ```templates/VCF_WorkloadDomain.j2```
+    - ```templates/VCF_WorkloadDomain_Hosts.j2```
+    - ```templates/VCF_WorkloadDomain_NetworkPool.j2```
   - Be sure to update your:
     - ```config.yml```
     - ```software.yml```

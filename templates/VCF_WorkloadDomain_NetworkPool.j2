@@ -1,0 +1,23 @@
+{% set Pool = Nested_VCFInstaller.Deploy.WorkloadDomain.NetworkPool %}
+{
+  "name": "{{ Pool.Name }}",
+  "networks": [
+{% for Type, Net in [('VMOTION', Pool.vMotion), ('VSAN', Pool.vSAN)] %}
+    {
+      "type": "{{ Type }}",
+      "vlanId": {{ Net.VLAN }},
+      "mtu": {{ Net.MTU }},
+      "subnet": "{{ Net.CIDR | ansible.utils.ipaddr('network') }}",
+      "mask": "{{ Net.CIDR | ansible.utils.ipaddr('netmask') }}",
+      "gateway": "{{ Net.Gateway }}",
+      "ipPools": [
+        {
+          "start": "{{ Net.StartIPAddress }}",
+          "end": "{{ Net.EndIPAddress }}"
+        }
+      ]
+    }{% if not loop.last %},{% endif %}
+
+{% endfor %}{# Type, Net #}
+  ]
+}

@@ -309,9 +309,10 @@ When a Pod is deployed, various components are deployed as part of that Pod.  Ea
 | 66 | VCF Automation Runtime | VCF Automation services runtime cluster (VCF 9.1) | pod-240-vcf-automation-runtime | No |
 | 67-69 | VCF Automation Node IP 3-5 | VCF Automation IP 3 to 5 (VCF 9.0 HA and VCF 9.1) |  | No |
 | 70 | VCF WLD vCenter | vCenter Server Appliance for the VCF workload domain | pod-240-vcf-wld-vcenter | No |
-| 71 | VCF WLD LM VIP | NSX Local Manager VIP in the VCF workload domain | pod-240-vcf-mgmt-wld-lm | No |
-| 72 | VCF WLD LM-1 | NSX Local Manager Node 1 in the VCF workload domain | pod-240-vcf-mgmt-wld-lm-1 | No |
-| 73-74 | Reserved | NSX Local Manager Nodes 2 and 3 in the VCF workload domain | | |
+| 71 | VCF WLD LM VIP | NSX Local Manager VIP in the VCF workload domain | pod-240-vcf-wld-nsx-lm | No |
+| 72 | VCF WLD LM-1 | NSX Local Manager Node 1 in the VCF workload domain | pod-240-vcf-wld-nsx-lm-1 | No |
+| 73 | VCF WLD LM-2 | NSX Local Manager Node 2 in the VCF workload domain (HA) | pod-240-vcf-wld-nsx-lm-2 | No |
+| 74 | VCF WLD LM-3 | NSX Local Manager Node 3 in the VCF workload domain (HA) | pod-240-vcf-wld-nsx-lm-3 | No |
 | 75 | VCF Mgmt LM-2 | NSX Local Manager Node 2 in the VCF management domain (HA) | pod-240-vcf-mgmt-nsx-lm-2 | No |
 | 76 | VCF Mgmt LM-3 | NSX Local Manager Node 3 in the VCF management domain (HA) | pod-240-vcf-mgmt-nsx-lm-3 | No |
 | 77 | VCF Operations Replica | VCF Operations replica node (HA) | pod-240-vcf-operations-replica | No |
@@ -574,6 +575,19 @@ VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory.  If you include 
 Before the deployment starts, the VCF Installer calculates the required resources and validates the configuration.  ```playbooks/DeployVcfFleet.yml``` displays the result, and stops if the validation fails.  Set ```Nested_VCFInstaller.Deploy.IgnoreValidationErrors``` to ```true``` to deploy anyway.  The playbook then follows the deployment until it is finished.  A failed deployment is retried up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfFleet.yml``` again to continue.
 
 SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  To skip a component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
+
+#### Workload Domain
+Set ```Deploy.Setting.DeployVCFWorkloadDomain``` to ```true``` to also deploy a workload domain.  It requires VCF, and does not work with VVF.  After the management domain is finished, ```playbooks/DeployVcfWorkloadDomain.yml``` creates a network pool, commissions the hosts, validates the configuration, and deploys the workload domain with its own vCenter Server, NSX, and SSO domain:
+
+| Component | ```Simple``` | ```HA``` |
+|-----------|--------|----|
+| Workload hosts (```VCFDomain: workload```) | 3 | 4 |
+| vCenter Server | 1 small node | 1 small node |
+| NSX Managers (medium) | 1 | 3 |
+
+The vCenter Server and the NSX Managers of the workload domain run on the hosts of the management domain, so those need enough free memory for them.  The name of the workload domain and its network pool are in ```Nested_VCFInstaller.Deploy.WorkloadDomain```.
+
+If the deployment fails, SDDC Manager retries it up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfWorkloadDomain.yml``` again to continue.
 
 ### DNS Record Creation (v8)
 SDDC.Lab now allows users to automate the creation of additional DNS A, AAAA, and PTR records as part of a pod deployment.  A new ```DNS_Records``` section was added to the ```config_sample.yml``` file to support this feature.  Both IPv4 and IPv6 are supported.  If multiple IP addresses are listed in the ```Addresses``` list, then the first IPv4 and IPv6 address listed is used to create the IPv4 'A' and IPv6 'AAAA' DNS records, respectively.  DNS 'PTR' records are created for all IP addresses.  When SDDC.Lab pods are removed using the ```Undeploy.yml``` playbook, all DNS records are cleaned up.

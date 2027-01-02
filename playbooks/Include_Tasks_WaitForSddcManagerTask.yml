@@ -1,0 +1,126 @@
+##
+##    Project: SDDC.Lab
+##    Authors: Luis Chanu & Rutger Blom
+##   Filename: playbooks/Include_Tasks_WaitForSddcManagerTask.yml
+##
+##    Purpose: Follows an SDDC Manager task until it is finished.  Each round logs in again, because a task can take longer than an
+##             API access token is valid, and displays the progress.  A failed task is retried by SDDC Manager, which continues with
+##             the subtask that failed.
+##
+##  Variables: SddcTaskID      - ID of the task
+##             SddcTaskRetries - Number of retries which are left (a fact, because this file changes it)
+##             SddcTaskRound   - Current round, starting with 1 (a fact, because this file changes it)
+##             SddcTaskRounds  - Maximum number of rounds
+##             SddcTaskDelay   - Seconds between rounds
+##
+---
+- name: Obtain an API token
+  ansible.builtin.include_tasks: Include_Tasks_GetSddcManagerToken.yml
+
+- name: "Check the status of the SDDC Manager task (round {{ SddcTaskRound }} of {{ SddcTaskRounds | default(360) }})"
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}/v1/tasks/{{ SddcTaskID }}
+    validate_certs: false
+    timeout: 60
+    method: GET
+    headers:
+      Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+    return_content: true
+    status_code: 200
+  register: sddcmgr_task
+  until: sddcmgr_task.status | default(0) == 200
+  retries: 10
+  delay: "{{ RetryDelay | default(30) }}"
+  ignore_errors: true
+
+# SDDC Manager writes the status in different ways, for example "In Progress" and "IN_PROGRESS"
+- name: Record the status of the SDDC Manager task
+  ansible.builtin.set_fact:
+    SddcTaskStatus: >-
+      {{ 'SUCCESSFUL' if local_status in ['SUCCESSFUL', 'COMPLETED_WITH_SUCCESS']
+         else 'FAILED' if local_status in ['FAILED', 'COMPLETED_WITH_FAILURE']
+         else local_status }}
+  vars:
+    local_status: "{{ (sddcmgr_task.json | default({}, true)).status | default('UNKNOWN', true) | upper | replace(' ', '_') }}"
+
+- name: Display the progress of the SDDC Manager task
+  ansible.builtin.debug:
+    msg: "{{ local_text.splitlines() }}"
+  vars:
+    local_text: |-
+      {% set Task = sddcmgr_task.json | default({}, true) %}
+      {% set SubTasks = Task.subTasks | default([], true) %}
+      {{ Task.name | default('Task', true) }}: {{ SddcTaskStatus }}
+      {% if SubTasks %}
+      Finished: {{ SubTasks | map(attribute='status', default='') | select('search', '(?i)success') | list | length }} of {{ SubTasks | length }} subtasks
+      {% endif %}
+      {% for Item in SubTasks if Item.status | default('') | upper | replace(' ', '_') == 'IN_PROGRESS' %}
+      Running: {{ Item.description | default(Item.name | default(''), true) }}
+      {% endfor %}
+
+- name: Display why the SDDC Manager task failed
+  ansible.builtin.debug:
+    msg: "{{ local_text.splitlines() }}"
+  vars:
+    local_task: "{{ sddcmgr_task.json | default({}, true) }}"
+    local_text: |-
+      {{ item.description | default(item.name | default('Unknown task'), true) }}
+      {% for Error in item.errors | default([], true) %}
+      {{ Error.message | default('No details', true) }} {{ Error.remediationMessage | default('', true) }}
+      {% for Nested in (Error.nestedErrors | default([], true)) + (Error.causes | default([], true)) if Nested.message | default('', true) %}
+      {{ Nested.message }}
+      {% endfor %}
+      {% endfor %}
+  loop: "{{ [local_task] + (local_task.subTasks | default([], true) | selectattr('status', 'defined') | selectattr('status', 'search', '(?i)fail') | list) }}"
+  loop_control:
+    label: "{{ item.name | default('') }}"
+  when:
+    - SddcTaskStatus in ['FAILED', 'CANCELLED']
+
+- name: Stop if the SDDC Manager task failed
+  ansible.builtin.fail:
+    msg: >-
+      The SDDC Manager task ended with status {{ SddcTaskStatus }}.  Correct the issues listed above, and run the playbook again.
+      The details are in the SDDC Manager at https://{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}
+  when:
+    - SddcTaskStatus == 'CANCELLED' or (SddcTaskStatus == 'FAILED' and (SddcTaskRetries | int < 1 or not (sddcmgr_task.json.isRetryable | default(true, true))))
+
+- name: Stop if the SDDC Manager task is not finished after the last round
+  ansible.builtin.fail:
+    msg: >-
+      The SDDC Manager task did not finish in time.  Last known status: {{ SddcTaskStatus }}.  It may still be running.  Run the
+      playbook again to keep following it.
+  when:
+    - SddcTaskStatus not in ['SUCCESSFUL', 'FAILED']
+    - SddcTaskRound | int >= SddcTaskRounds | default(360) | int
+
+- name: Retry the failed SDDC Manager task
+  ansible.builtin.uri:
+    url: https://{{ Nested_VCFInstaller.Deploy.Product.SDDCManager.Component.Appliance.FQDN }}/v1/tasks/{{ SddcTaskID }}
+    validate_certs: false
+    timeout: 120
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ sddcmgr_token.json.accessToken }}"
+    return_content: true
+    status_code: [200, 202]
+  when:
+    - SddcTaskStatus == 'FAILED'
+
+- name: Update the counters
+  ansible.builtin.set_fact:
+    SddcTaskRound: "{{ 1 if SddcTaskStatus == 'FAILED' else SddcTaskRound | int + 1 }}"
+    SddcTaskRetries: "{{ SddcTaskRetries | int - (1 if SddcTaskStatus == 'FAILED' else 0) }}"
+  when:
+    - SddcTaskStatus != 'SUCCESSFUL'
+
+- name: Wait before the next round
+  ansible.builtin.pause:
+    seconds: "{{ SddcTaskDelay | default(60) }}"
+  when:
+    - SddcTaskStatus != 'SUCCESSFUL'
+
+- name: Start the next round
+  ansible.builtin.include_tasks: Include_Tasks_WaitForSddcManagerTask.yml
+  when:
+    - SddcTaskStatus != 'SUCCESSFUL'
