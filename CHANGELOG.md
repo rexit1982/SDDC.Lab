@@ -3314,6 +3314,9 @@
   - ```templates_sample.yml```: Added the new vCenter Server and ESXi versions, along with 8.00U3E, which was missing.
   - ```config_sample.yml```: ```Deploy.Product.Type``` now selects what a Pod is (```VCF```, ```VVF```, ```Classic```, or ```ESXiOnly```).  It replaces ```Deploy.Setting.DeployVCF```, ```Deploy.Setting.DeployESXiOnly```, and ```Nested_VCFInstaller.Deploy.WorkflowType```.  The sample defaults to ```Classic```.
   - ```playbooks/CreatePodConfig.yml```: ```VCF``` and ```VVF``` always deploy the VCF Installer, and ignore the other products in ```Deploy.Product``` except ```DNSServer``` and ```Router```.  The playbook stops if ```Deploy.Product.Type``` is not valid, and lists the settings which have moved.
+  - ```config_sample.yml```: ```Deploy.Product.VCF.Version``` selects the VCF Installer and ESX for ```VCF``` and ```VVF```, instead of two versions in ```Deploy.Software```.
+  - ```config_sample.yml```: The size of the VCF hosts is now set once for the management hosts, and once for the workload domain hosts.  The NSX Edge cluster of VCF takes its BGP settings and uplink addresses from ```Nested_Router```.
+  - ```config_sample.yml``` and ```playbooks/PreparePhysical.yml```: Added ```TargetConfig.vCenter.vSwitchUplinks```, the number of uplinks of the vDS on the physical vCenter Server.  It was fixed at 1, which is still the default.
   - ```config_sample.yml```: ```IncludeVCFAutomation``` moved from ```Nested_VCFInstaller.Deploy``` to ```Deploy.Product.VCF.Automation.Deploy```.
   - ```config_sample.yml```: Corrected the VCF Installer address used when ```UseDNS``` is ```false```.
   - ```playbooks/ValidateConfiguration.yml```: Added checks for VCF deployments: ESX 9 or later, and exactly one depot configured.

@@ -536,8 +536,7 @@ SDDC.Lab can deploy a VCF 9 management domain inside a Pod.  To do so, change th
 | Setting | Value |
 |---------|-------|
 | ```Deploy.Product.Type``` | ```VCF``` or ```VVF``` |
-| ```Deploy.Software.VCFInstaller.Version``` | ```'9.0.0'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
-| ```Deploy.Software.ESXi.Version``` | ```'9.00'``` for VCF 9.0, or ```'9.1.2'``` for VCF 9.1 |
+| ```Deploy.Product.VCF.Version``` | ```'9.1.2'``` for VCF 9.1, or ```'9.0.0'``` for VCF 9.0.  This selects both the VCF Installer and ESX. |
 | ```Nested_VCFInstaller.DepotSettings.OfflineDepot.Configure``` | ```true``` for your own offline depot, or ```false``` for the online depot of Broadcom |
 
 ```VCF``` and ```VVF``` use ```Deploy.Product.DNSServer```, ```Deploy.Product.Router```, and the settings in ```Deploy.Product.VCF```.  They always deploy the VCF Installer, and ignore the products for the ```Classic``` type (vRLI, ALB, Replication, CloudBuilder, SDDCManager, SSPI, VCFImportTool, and NSXT), so you do not have to turn those off.
@@ -573,11 +572,11 @@ An offline depot which is complete for VCF is also complete for VVF.  To check a
 
 DNS records are created for the components of both deployment models, and for VCF 9.0 and VCF 9.1.
 
-VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory.  If you include it, set ```HardwareSettings``` of the management hosts to at least 24 CPUs and 131072 MB of memory.
+VCF Automation 9.1 has a node with 24 CPUs and 96 GB of memory.  If you include it, set ```HardwareSettings``` of the first management host, which the other management hosts use too, to at least 24 CPUs and 131072 MB of memory.
 
 Before the deployment starts, the VCF Installer calculates the required resources and validates the configuration.  ```playbooks/DeployVcfFleet.yml``` displays the result, and stops if the validation fails.  Set ```Nested_VCFInstaller.Deploy.IgnoreValidationErrors``` to ```true``` to deploy anyway.  The playbook then follows the deployment until it is finished.  A failed deployment is retried up to ```Nested_VCFInstaller.Deploy.RetryAttempts``` times.  If it still fails, or if you stop the playbook, run ```playbooks/DeployVcfFleet.yml``` again to continue.
 
-SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Software.VCFInstaller.Version```, and downloads those.  VCF Automation is skipped if ```Deploy.Product.VCF.Automation.Deploy``` is ```false```, and its files are then not needed on an offline depot (check the depot with ```--exclude VRA```).  To skip another component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
+SDDC.Lab asks the VCF Installer which binaries belong to the VCF release you selected in ```Deploy.Product.VCF.Version```, and downloads those.  VCF Automation is skipped if ```Deploy.Product.VCF.Automation.Deploy``` is ```false```, and its files are then not needed on an offline depot (check the depot with ```--exclude VRA```).  To skip another component, add its name to ```Nested_VCFInstaller.BinaryManagement.Exclude```.
 
 #### Workload Domain
 Set ```Deploy.Product.VCF.WorkloadDomain.Deploy``` to ```true``` to also deploy a workload domain.  VVF ignores this setting.  After the management domain is finished, ```playbooks/DeployVcfWorkloadDomain.yml``` creates a network pool, commissions the hosts, validates the configuration, and deploys the workload domain with its own vCenter Server, NSX, and SSO domain:

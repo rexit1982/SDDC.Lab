@@ -16,6 +16,8 @@
 
   vars:
     PodTemplate: "Pod_Config.j2"
+    VCFVersion: "{{ Deploy.Product.VCF.Version }}"
+    ESXVersion: "{{ '9.00' if VCFVersion == '9.0.0' else VCFVersion }}"      # ESX 9.0.0 is called 9.00 in software.yml
     IntermediateConfigFile: "Inter-{{ SiteCode }}-Config_{{ lookup('pipe', 'date +%Y%m%d') }}\
                              _VYOSv{{ Deploy.Software.Router.Version }}\
                              _VCSAv{{ Deploy.Software.vCenter.Version }}\
@@ -96,20 +98,32 @@
       ansible.builtin.assert:
         that:
           - Deploy.Product.Type | default('') in ['VCF', 'VVF', 'Classic', 'ESXiOnly']
-          - Deploy.Product.VCF is defined
+          - Deploy.Product.VCF.Version is defined
         fail_msg: |
-          Deploy.Product.Type must be VCF, VVF, Classic, or ESXiOnly, and Deploy.Product needs a VCF section.
+          Deploy.Product.Type must be VCF, VVF, Classic, or ESXiOnly, and Deploy.Product.VCF needs a Version.
           If this file is based on an older config_sample.yml, these settings have moved:
             Deploy.Setting.DeployVCF, Deploy.Setting.DeployESXiOnly, and Nested_VCFInstaller.Deploy.WorkflowType -> Deploy.Product.Type
             Deploy.Setting.VCFDeploymentModel                -> Deploy.Product.VCF.DeploymentModel
             Deploy.Setting.DeployVCFWorkloadDomain           -> Deploy.Product.VCF.WorkloadDomain.Deploy
             Deploy.Setting.DeployVCFEdgeCluster              -> Deploy.Product.VCF.EdgeCluster.Deploy
+            Deploy.Software.VCFInstaller.Version, and Deploy.Software.ESXi.Version for VCF and VVF -> Deploy.Product.VCF.Version
             Nested_VCFInstaller.Deploy.IncludeVCFAutomation  -> Deploy.Product.VCF.Automation.Deploy
 
+    - name: Verify the VCF version is in the software repository
+      ansible.builtin.assert:
+        that:
+          - VCFVersion in Software[Deploy.Software.VCFInstaller.Vendor][Deploy.Software.VCFInstaller.Product]['Installers']
+          - VCFVersion in Template['VCFInstaller']
+          - ESXVersion in Software[Deploy.Software.ESXi.Vendor][Deploy.Software.ESXi.Product]['Installers']
+          - ESXVersion in Template['ESXi']
+        fail_msg: "Deploy.Product.VCF.Version is {{ VCFVersion }}.  software.yml and templates.yml need VCF Installer {{ VCFVersion }} and ESXi {{ ESXVersion }}."
+      when:
+        - Deploy.Product.Type in ['VCF', 'VVF']
+
 # This must come before the intermediate Pod-Config file is created, so that every setting which depends on these products gets the correct value
-    - name: Turn off the products which the deployment type ignores
+    - name: Turn off the products which the deployment type ignores, and select the software of the VCF version
       ansible.builtin.set_fact:
-        Deploy: "{{ Deploy | combine({'Product': ClassicOff if Deploy.Product.Type in ['VCF', 'VVF'] else {}}, {'Product': VCFOff if Deploy.Product.Type != 'VCF' else {}}, recursive=True) }}"
+        Deploy: "{{ Deploy | combine({'Product': ClassicOff if Deploy.Product.Type in ['VCF', 'VVF'] else {}}, {'Product': VCFOff if Deploy.Product.Type != 'VCF' else {}}, {'Software': VCFSoftware if Deploy.Product.Type in ['VCF', 'VVF'] else {}}, recursive=True) }}"
       vars:
         ProductOff: {'Deploy': false}
         ClassicOff:
@@ -122,6 +136,7 @@
           VCFImportTool: {'Deploy': false, 'Execute': false}
           NSXT: {'Federation': {'Deploy': false}, 'LocalManager': {'Deploy': false}, 'Edge': {'Deploy': false}}
           VCFInstaller: {'Deploy': true}
+        VCFSoftware: {'VCFInstaller': {'Version': "{{ VCFVersion }}"}, 'ESXi': {'Version': "{{ ESXVersion }}"}}
         VCFOff:
           VCF: {'Automation': {'Deploy': false}, 'WorkloadDomain': {'Deploy': false}, 'EdgeCluster': {'Deploy': false}}
 

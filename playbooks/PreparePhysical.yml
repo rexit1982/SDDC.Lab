@@ -92,7 +92,7 @@
         datacenter_name: "{{ Target.DataCenter }}"
         switch_name: "{{ Target.vSwitch }}"
         switch_version: "{{ Target.vSwitchVersion }}"
-        uplink_quantity: 1
+        uplink_quantity: "{{ Target.vSwitchUplinks }}"
         discovery_operation: both
         discovery_protocol: lldp
         mtu: 9000
